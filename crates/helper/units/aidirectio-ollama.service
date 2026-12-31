@@ -1,0 +1,55 @@
+[Unit]
+Description=Ollama for AIDirectio, closed off from every network
+# Started by the bridge when something is asked, and stopped with it.
+StopWhenUnneeded=yes
+
+[Service]
+Type=exec
+User=aidirectio-ollama
+Group=aidirectio-ollama
+# Prepares the NVIDIA card, which needs more rights than Ollama gets. Without such a card it does nothing.
+ExecStartPre=+-/usr/bin/nvidia-modprobe -u -c=0
+ExecStart=/opt/aidirectio/ollama/bin/ollama serve
+# Ready only once it answers.
+ExecStartPost=/bin/sh -c 'n=0; until /opt/aidirectio/ollama/bin/ollama list >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 150 ] || exit 1; sleep 0.2; done'
+TimeoutStartSec=60
+Restart=on-failure
+RestartSec=2
+
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Environment=OLLAMA_NO_CLOUD=1
+# The newer cuda_v13 hangs on some cards (seen with an RTX 4060 Laptop and driver 620). Without an NVIDIA card,
+# Ollama uses the processor.
+Environment=OLLAMA_LLM_LIBRARY=cuda_v12
+# Conversations are never kept on disk by Ollama.
+Environment=OLLAMA_KV_CACHE_DISK_SIZE=0
+Environment=HOME=/var/lib/aidirectio/ollama
+Environment=OLLAMA_MODELS=/var/lib/aidirectio/ollama/models
+StateDirectory=aidirectio/ollama
+StateDirectoryMode=0700
+UMask=0077
+# After a crash, no copy of the memory, with a chat in it, goes to the disk.
+LimitCORE=0
+
+# A network of its own, with nothing in it: no internet, no home network, and no other program can connect.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# The other engines share its user, so it must not look into them either.
+SystemCallFilter=~@debug @module @mount @reboot @swap @obsolete
+SystemCallErrorNumber=EPERM

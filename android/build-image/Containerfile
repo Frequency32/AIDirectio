@@ -1,0 +1,19 @@
+# Builds the Android app. Google's tools are under Google's licence terms, which whoever builds this image accepts:
+# https://developer.android.com/studio/terms
+# Everything has a fingerprint, so the build stops if something is not what it was when it was chosen. Fedora's packages
+# are the exception: they change often, and dnf checks Fedora's signature.
+FROM registry.fedoraproject.org/fedora:45@sha256:6c31b01881a9df4df772618565cce0d229b7093a120b4d16d6ad809d29a13553
+RUN dnf -q -y install java-25-openjdk-devel git unzip which findutils && dnf -q clean all
+RUN curl -sSfLo /go.tgz https://go.dev/dl/go1.27.5.linux-amd64.tar.gz \
+ && echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  /go.tgz" | sha256sum -c && tar -C /usr/local -xzf /go.tgz && rm /go.tgz
+RUN curl -sSfLo /gradle.zip https://services.gradle.org/distributions/gradle-9.9.4-bin.zip \
+ && echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  /gradle.zip" | sha256sum -c && unzip -q /gradle.zip -d /opt && rm /gradle.zip
+ENV ANDROID_HOME=/opt/android JAVA_HOME=/usr/lib/jvm/java-25-openjdk PATH=/usr/local/go/bin:/opt/gradle-9.9.4/bin:/opt/android/cmdline-tools/latest/bin:/opt/android/platform-tools:/root/go/bin:/usr/bin:/usr/sbin
+RUN curl -sSfLo /tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
+ && echo "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  /tools.zip" | sha256sum -c && mkdir -p /opt/android/cmdline-tools \
+ && unzip -q /tools.zip -d /opt/android/cmdline-tools && mv /opt/android/cmdline-tools/cmdline-tools /opt/android/cmdline-tools/latest && rm /tools.zip
+# Google's list of downloads can change, so what it installed is compared with parts.sha256. After choosing a new version:
+# android/build-image/parts.sh in the image prints the new lines.
+COPY parts.sh parts.sha256 /opt/
+RUN yes | sdkmanager --licenses >/dev/null && sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;30.0.16248370" >/dev/null \
+ && bash /opt/parts.sh | diff /opt/parts.sha256 -

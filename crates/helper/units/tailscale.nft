@@ -1,0 +1,16 @@
+# Written by AIDirectio. Other devices reach only the page that Tailscale itself hands out, and no other program on this
+# computer. That page never passes through here, so it needs no exception.
+table inet aidirectio
+delete table inet aidirectio
+table inet aidirectio {
+  chain input {
+    type filter hook input priority -300; policy accept;
+    iifname "tailscale0" ct state established,related accept
+    iifname "tailscale0" drop
+  }
+  chain forward {
+    type filter hook forward priority -300; policy accept;
+    iifname "tailscale0" ct state established,related accept
+    iifname "tailscale0" drop
+  }
+}

@@ -1,0 +1,52 @@
+[Unit]
+Description=ENGINE for AIDirectio, closed off from every network
+Requires=aidirectio-ENGINE.socket
+After=aidirectio-ENGINE.socket
+# Many requests in a row while it can't start must not close the socket file.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+# The models belong to this user. This service can only read them, see ProtectSystem.
+User=aidirectio-ollama
+Group=aidirectio-ollama
+# Prepares the NVIDIA card, which needs more rights than the engine gets. Without such a card it does nothing.
+ExecStartPre=+-/usr/bin/nvidia-modprobe -u -c=0
+ExecStart=/opt/aidirectio/bin/aidirectio-helper run ENGINE
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+
+# The driver translates an engine's programs for the graphics card once and keeps them here. Nothing of a chat.
+CacheDirectory=aidirectio/ENGINE
+CacheDirectoryMode=0700
+Environment=HOME=/var/cache/aidirectio/ENGINE
+Environment=CUDA_CACHE_PATH=/var/cache/aidirectio/ENGINE/card
+Environment=CUDA_CACHE_MAXSIZE=1073741824
+UMask=0077
+# After a crash, no copy of the memory, with a chat in it, goes to the disk.
+LimitCORE=0
+
+# A network of its own, with nothing in it: no internet, no home network, and no other program can connect.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+# Everything is read-only, except the folder above and a private folder for temporary files.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# It shares its user with Ollama, so it must not look into other programs.
+SystemCallFilter=~@debug @module @mount @reboot @swap @obsolete
+SystemCallErrorNumber=EPERM

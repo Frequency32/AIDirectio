@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- What the system says when AIDirectio asks for the password. It asks every time, and only the program at this path,
+     which only the admin can change, may be started. -->
+<policyconfig>
+  <vendor>AIDirectio</vendor>
+  <action id="io.github.frequency32.aidirectio.helper">
+    <description>Change AIDirectio's engines and services</description>
+    <message>AIDirectio wants to install, change or remove its engines or its way in for your devices</message>
+    <icon_name>aidirectio</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aidirectio/aidirectio-helper</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,46 @@
+# The look of AIDirectio
+
+**Idea: a private residence at night.** The app is a house that only its owner's people enter. So its materials are emerald lacquer, brass fittings, and one lit door: the AI at home. New screens use these parts instead of inventing others.
+
+## Colours
+Desktop: `app/src/app.css`. Android: `android/app/src/main/kotlin/aidirectio/aid/Theme.kt`. Screens never contain colour values of their own, except the menu and the house mark, which are the same in both looks.
+
+| What | Light | Dark | Used for |
+|---|---|---|---|
+| Page, card, raised | porcelain with a hint of green | almost black green | surfaces |
+| Lacquer | emerald | emerald | the menu, shapes behind signs on the phone |
+| Main action (`--act`) | lacquer with brass writing | brass with dark writing | the one main button, own messages, switches |
+| Brass (`--brass`) | dark brass | pale brass | lines, icons, the chosen thing, focus, charts |
+| Private | green | green | "this is private" and nothing else |
+| Look | amber | amber | "look here", always with a sign or words |
+| Exposed | red | red | exposed or destructive |
+
+- Brass is decoration and never a message. Amber is clearly more orange than brass.
+- Text needs a contrast of 4.5 to 1 on every surface it stands on, borders of fields 3 to 1. Calculate it for both looks when a colour changes.
+- **Material You:** on Android 12 or newer, Wallpaper Colors in the list of chats takes the scheme from the wallpaper. It is off at first. `Signs` in `Theme.kt` (green, amber) stays the same with every wallpaper.
+
+## Letters
+- **Titles:** Marcellus, like an engraved nameplate. It has one weight: never make it bold, and don't use it for text below about 20 pixels.
+- **Everything else:** Hanken Grotesk on the desktop, the phone's own font on Android. Numbers that change have digits of equal width.
+- Both fonts are bundled, with their licences in `app/public/licenses` and `android/app/src/main/assets/licenses`.
+
+## The icon
+`python3 tools/icon.py` draws the villa in its laurel wreath and writes every file with it. After a change, make the desktop's PNG files too, in `app`:
+
+    npx tauri icon public/icon.svg -o /tmp/icons           # icon.png, 128x128.png, 128x128@2x.png
+    npx tauri icon src-tauri/icons/small.svg -o /tmp/small  # only 32x32.png, which has no wreath
+
+Android colours the layer `icon_mono` after the wallpaper, if the home screen has themed icons switched on.
+
+## Shapes and motion
+- **The villa** (`House.svelte`, `House.kt`): domed, classical, with a lit door. On empty screens and the start of the setup. Its light breathes only while an answer is awaited; then it means "your AI is getting ready".
+- Desktop: cards with large round corners, buttons like pills, switches instead of boxes to tick. A new screen comes up part by part (`.arrive`), once, in under a second.
+- Android: Material 3 Expressive. Its shapes, springy motion, loading sign and wavy progress are used as they are; what to do is at the bottom, near the thumb.
+- Nothing moves without end, except while something is awaited. "Less motion" in the system switches all movement off.
+- No blur behind glass: it is slow in the Linux window without a strong graphics card.
+
+## The website for devices
+- The same colours, letters and house as the desktop, in `crates/gateway/site/style.css`. When a colour in `app/src/app.css` changes, change it there too.
+- On a small screen: the chats in a drawer, the model and New Chat at the top, one box for writing at the bottom. From 60rem on, the lacquered list stays beside the chat.
+- Everything that can be pressed is at least 44 pixels big. Nothing goes under the notch, the home bar or the keyboard. Letters in fields are never smaller than 16 pixels, or an iPhone zooms in.
+- One thought per screen while adding a device: the house, a title, a sentence, and what to do.

@@ -1,0 +1,15 @@
+[Unit]
+Description=AIDirectio gateway, for the owner's other devices through Tailscale
+
+[Socket]
+ListenStream=/run/aidirectio/phone.sock
+Service=aidirectio-gateway.service
+# Tailscale runs as the admin. Nobody else on this computer may use this door.
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

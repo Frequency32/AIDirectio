@@ -1,0 +1,5 @@
+# A virtual Android phone, on top of the container that builds the app. Needs /dev/kvm.
+FROM localhost/aidirectio-android
+RUN dnf -q -y install libX11 libXext libXi libXrender libXtst libXcursor libXdamage libXcomposite libXrandr libxkbfile libxkbcommon nss nspr alsa-lib pulseaudio-libs mesa-libGL mesa-libEGL libdrm libbsd dbus-libs fontconfig freetype libpng zlib libuuid expat qrencode ImageMagick && dnf -q clean all
+RUN sdkmanager "platform-tools" "emulator" "system-images;android-37.2;default;x86_64" >/dev/null
+RUN echo no | avdmanager -s create avd -n phone -k "system-images;android-37.2;default;x86_64" -d pixel_6

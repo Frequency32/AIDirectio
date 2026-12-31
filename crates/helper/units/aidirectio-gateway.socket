@@ -1,0 +1,14 @@
+[Unit]
+Description=AIDirectio gateway, for the computer's owner alone
+
+[Socket]
+ListenStream=/run/aidirectio/gateway.sock
+# The user who installed AIDirectio; the helper fills in the number.
+SocketUser=OWNER
+SocketGroup=aidirectio
+SocketMode=0600
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

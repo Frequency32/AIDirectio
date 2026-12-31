@@ -1,0 +1,20 @@
+[package]
+name = "aidirectio-chats"
+description = "Keeps chats encrypted on this computer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chacha20poly1305 = { version = "0.11", features = ["getrandom"] }
+getrandom = "0.4"
+# The system's password store (GNOME Keyring, KWallet and others).
+oo7 = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.55", features = ["rt", "time"] }
+zeroize = "1.9"

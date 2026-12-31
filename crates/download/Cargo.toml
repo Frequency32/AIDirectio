@@ -1,0 +1,17 @@
+[package]
+name = "aidirectio-download"
+description = "Downloads one known file and accepts it only if it is exactly the expected one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rustix = { version = "1", features = ["fs"] }
+sha2 = "0.11"
+# aws-lc-rs brings the quantum-safe key exchange (X25519MLKEM768); "prefer" puts it first.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }

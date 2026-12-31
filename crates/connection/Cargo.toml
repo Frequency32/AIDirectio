@@ -1,0 +1,16 @@
+[package]
+name = "aidirectio-connection"
+description = "Finds out whether this home can be reached from the internet. Only asks, never changes anything"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aidirectio-download = { path = "../download" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3.6", default-features = false }

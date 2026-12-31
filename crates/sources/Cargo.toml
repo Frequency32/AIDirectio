@@ -1,0 +1,17 @@
+[package]
+name = "aidirectio-sources"
+description = "Finds models at Ollama and Hugging Face, and looks at model files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aidirectio-download = { path = "../download" }
+aidirectio-models = { path = "../models" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"

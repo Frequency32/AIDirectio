@@ -1,0 +1,30 @@
+[package]
+name = "aidirectio"
+description = "Private AI at home, reachable from anywhere"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+aidirectio-chats = { path = "../../crates/chats" }
+aidirectio-connection = { path = "../../crates/connection" }
+aidirectio-download = { path = "../../crates/download" }
+aidirectio-gateway = { path = "../../crates/gateway" }
+aidirectio-hardware = { path = "../../crates/hardware" }
+aidirectio-helper = { path = "../../crates/helper" }
+aidirectio-models = { path = "../../crates/models" }
+aidirectio-sources = { path = "../../crates/sources" }
+# Draws the QR code for pairing. No dependencies of its own.
+qrcodegen = "1.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = [] }
+# The system's own window for choosing a file or folder. Used from Rust only; the page has no permission for it.
+tauri-plugin-dialog = "2.9"

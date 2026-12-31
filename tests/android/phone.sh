@@ -1,0 +1,148 @@
+#!/bin/bash
+# Runs inside the container with the virtual phone; started by test.sh.
+export ANDROID_SERIAL=emulator-5554
+P=aidirectio.aid
+bad=0
+# What the camera sees: a code from somebody else. It lies beside the middle, because the virtual camera shifts
+# and turns every picture, in Android's own camera app too.
+qrencode -s 8 -m 4 -o /tmp/qr.png https://example.com/menu
+magick /tmp/qr.png -background white -gravity center -extent 640x480 -roll -130+0 /tmp/code.png
+# -gpu guest: with others the camera stays black, or the emulator crashes.
+/opt/android/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 3072 -cores 4 -accel on -gpu guest -camera-back imagefile:/tmp/code.png >/tmp/emulator.log 2>&1 &
+E=$!
+adb start-server >/dev/null 2>&1
+until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
+  sleep 1
+  if ! kill -0 $E 2>/dev/null || [ $SECONDS -gt 110 ]; then echo "BAD  the virtual phone didn't start"; tail -5 /tmp/emulator.log; exit 1; fi
+done
+adb root >/dev/null; sleep 1; adb wait-for-device; adb install -r /work/app.apk >/dev/null || exit 1
+
+check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "BAD  $1: $2"; bad=1; fi; }
+words() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml; }
+sees() { local i; for i in $(seq "${3:-20}"); do words | grep -q "$2" && { echo "ok   $1"; return; }; sleep 1; done; echo "BAD  $1"; words | grep -oE 'text="[^"]+"'; bad=1; }
+tap() { local b; b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -iE "(text|content-desc)=\"$1" | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' '); [ -n "$b" ] || { echo "BAD  nothing to tap: $1"; bad=1; return; }; set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+go() { adb shell am start -W -n $P/.MainActivity "$@" >/dev/null; }
+shot() { adb exec-out screencap -p > /work/shots/$1.png; }
+owner() { curl -s --unix-socket /run/aidirectio/gateway.sock -X "$1" "http://localhost$2"; }
+pin() { sleep 2; adb shell input text 1234; adb shell input keyevent 66; }
+write() { words >/dev/null; tap "Write a message"; sleep 1; adb shell input text "$1"; sleep 1; words >/dev/null; tap Send; }
+code() { owner POST /pairing | grep -oE '[A-Za-z0-9_-]{43}'; }
+D=/data/data/$P
+vpns() { adb shell dumpsys connectivity | grep 'NetworkAgentInfo{' | grep -c 'Transports: [A-Z|]*VPN'; }
+
+mkdir -p /work/shots; adb shell settings put system screen_off_timeout 1800000
+go; sees "wants a screen lock" "Set a Screen Lock First"
+adb shell locksettings set-pin 1234 >/dev/null; adb shell am force-stop $P; go
+sees "welcomes" "Get Started"; shot 1-welcome; tap "Get Started"
+sees "asks to sign in" "Sign In to Tailscale"; shot 2-sign-in; tap "Open Tailscale"
+for _ in $(seq 40); do
+  id=$(adb shell dumpsys activity activities | grep -oE 'http://hs:8080/[^ ]*hskey[^ ]*' | head -1 | sed 's|.*/||' | tr -d '\r'); [ -n "$id" ] && break; sleep 0.5
+done
+check "the browser opens the sign-in page" "${id:+yes}" yes
+echo "$id" > /work/id
+go; sees "explains the local network" "Faster at Home" 30; shot 3-nearby
+if [ "${NEARBY:-yes}" = yes ]; then tap Continue; sleep 2; words >/dev/null; shot 3b-android; tap 'Allow"'; else tap "Not Now"; fi
+sees "asks for the code" "Scan the Code"; shot 4-scan
+tap "Open the Camera"; sleep 2; words >/dev/null; tap "While using"; sleep 1; shot 4b-camera
+sees "the camera reads a code, and refuses another one" "s Another Code"
+go --es code "https://home.t.example/#p=$(code)"; sees "shows a number" "Compare This Number" 60; shot 5-number
+number=$(owner GET /pairing | grep -oE '"number":"[0-9]+"' | grep -oE '[0-9]+')
+check "both show the same number" "$(words | grep -c "${number:0:3} ${number:3}")" 1
+owner PUT "/pairing/$number"
+sleep 3; pin; sees "opens the chat" "on Your Mind" 60; shot 6-chat
+sees "says that nothing is saved" "allow this phone to see saved chats" 5
+if [ -n "${NEWS:-}" ]; then
+  has() { adb shell dumpsys package $P | grep -oE 'versionName=[0-9.]+' | head -1 | cut -d= -f2; }
+  old=$(has); new=$(basename /work/web/*.apk .apk | cut -d- -f2)
+  sees "says that a new version is ready" "AIDirectio $new is ready" 30; shot 30-ready
+  cp /work/web/*.apk /work/good.apk; printf x >> "$(ls /work/web/*.apk)"
+  tap 'Update"'; sees "refuses a changed one" "Download Isn" 30; shot 31-changed
+  check "keeps nothing of it" "$(adb shell ls $D/cache | grep -c apk)" 0
+  cat /work/good.apk > "$(ls /work/web/*.apk)"
+  tap 'Update"'; sees "Android wants the user to allow this app first" "Allow AIDirectio to install apps" 40; shot 32-allow
+  tap "Always allow"
+  sees "Android asks" "Update this app?" 20; shot 33-android; check "nothing is installed yet" "$(has)" "$old"
+  tap 'Cancel"'; sleep 2; go; sleep 2; sees "can be tried again after a no" "AIDirectio $new is ready" 15
+  tap 'Update"'; sees "Android asks again" "Update this app?" 40; tap 'Update"'
+  for _ in $(seq 30); do [ "$(has)" = "$new" ] && break; sleep 1; done
+  check "the new version is installed" "$(has)" "$new"
+  sleep 2; go; sleep 3; pin; sees "opens and still knows its home" "on Your Mind" 60; shot 34-after
+  check "offers nothing more" "$(words | grep -c 'is ready')" 0
+  words >/dev/null; tap 'Chats"'; sees "has the switch" "Look for New Versions"; shot 35-switch
+  check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
+  exit $bad
+fi
+if [ "${CHATS:-no}" = yes ]; then
+  K=/run/aidirectio/chats
+  back() { adb shell input keyevent 3; sleep 1; go; sleep 2; }
+  write early; sees "chats without saving" "I heard 1 messages" 60
+  check "nothing is on the computer's disk" "$(ls $K | wc -l)" 0
+  device=$(owner GET /devices | grep -oE '"id":"[0-9a-f]+"' | grep -oE '[0-9a-f]{16}')
+  curl -s --unix-socket /run/aidirectio/gateway.sock -X PUT -H 'content-type: application/json' -d true "http://localhost/devices/$device/chats"
+  back; sees "notices that it may save now" "A new one will be"; shot 20-unsaved
+  tap "New Chat"; sees "will save the next chat" "saved there, encrypted"
+  write tulips; sees "answers in a saved chat" "I heard 1 messages" 30
+  write roses; sees "goes on in it" "I heard 3 messages" 30
+  sleep 1; check "the computer has one chat" "$(ls $K | wc -l)" 1
+  check "it can't be read there" "$(grep -rlE 'tulips|roses|heard' $K | wc -l)" 0
+  words >/dev/null; tap "New Chat"; sleep 2; write lemons; sees "starts a second one" "I heard 1 messages" 30
+  write long; sleep 3; words >/dev/null; tap Stop; sleep 2
+  words >/dev/null; tap 'Chats"'; sees "lists the chats" 'text="tulips'; shot 21-chats
+  tap "Wallpaper Colors"; sleep 2; shot 21b-wallpaper; check "remembers the colors of the wallpaper" "$(adb shell cat $D/shared_prefs/app.xml | grep -c 'wallpaper" value="true')" 1
+  words >/dev/null; tap "Wallpaper Colors"; sleep 1; words >/dev/null
+  tap "Search chats"; sleep 1; adb shell input text roses; sees "searches at home" "roses" ; sleep 1
+  check "finds only the right one" "$(words | grep -c 'More for lemons')" 0; shot 22-search
+  tap "More for tulips"; sleep 1; words >/dev/null; tap Rename; sleep 2; adb shell input text garden; sleep 1; words >/dev/null; shot 23-rename; tap 'Save"'
+  sees "renames a chat" "More for garden"
+  tap 'garden"'; sees "opens a chat from home" "I heard 3 messages"; shot 24-opened
+  check "shows only that chat" "$(words | grep -c lemons)" 0
+  touch /run/aidirectio/nobody; sleep 1; write alone; sees "goes on when nobody is logged in at home" "I heard 5 messages" 40
+  sees "and says so" "AIDirectio isn.*t open on your computer" 5; shot 25-away
+  rm /run/aidirectio/nobody; sleep 2; back; words >/dev/null; tap 'Chats"'; sees "finds the chats again" "More for garden"
+  tap "More for garden"; sleep 1; words >/dev/null; tap Delete; sees "asks before deleting" "Delete This Chat?"; shot 26-delete
+  check "nothing is deleted yet" "$(ls $K | wc -l)" 2
+  tap 'Delete"'; sleep 3; check "deletes on the computer" "$(ls $K | wc -l)" 1
+  words >/dev/null; tap 'lemons"'; sees "has the stopped answer too" "word word"
+  adb shell cmd uimode night yes >/dev/null; sleep 3; words >/dev/null; tap 'Chats"'; sleep 2; shot 27-dark; words >/dev/null; tap "Wallpaper Colors"; sleep 2; shot 28-dark-wallpaper
+  # The first one closes the keyboard, if it is there.
+  for _ in 1 2; do adb shell input keyevent 4; sleep 2; words | grep -q "More for" || break; done
+  check "going back closes the list, not the app" "$(words | grep -c 'Write a message')" 1
+  curl -s --unix-socket /run/aidirectio/gateway.sock -X PUT -H 'content-type: application/json' -d false "http://localhost/devices/$device/chats"
+  back; sees "shows no saved chat once that is switched off" "on Your Mind"
+  check "no longer lists them" "$(words | grep -c lemons)" 0
+  check "leaves no chat on the phone" "$(adb shell "grep -rlE 'heard|tulips|roses|garden|lemons' $D" | wc -l)" 0
+  check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
+  exit $bad
+fi
+write hello; sees "gets an answer" "Done." 60; shot 7-answer
+check "shows it as text" "$(words | grep -c 'a bold word')" 1
+write again; sees "remembers the chat" "I heard 3 messages" 30
+write long; sleep 3; words >/dev/null; shot 8-writing; tap Stop; sleep 2
+check "stopping stops the computer too" "$([ -e /run/aidirectio/stopped ] && echo yes)" yes
+words >/dev/null; tap Connection; sees "measures the connection" "encryption around it is quantum-safe too" 40; shot 9-connection; adb shell input keyevent 4
+check "opens no VPN" "$(vpns)" 0
+check "other programs can't use it" "$(adb shell 'nc -w 3 -z 100.64.0.1 80 2>/dev/null && echo reached || echo closed' | tr -d '\r')" closed
+adb shell svc wifi disable; sleep 6; adb shell input keyevent 4; go; write mobile; sees "goes on with mobile data" "I heard [579] messages" 60
+adb shell input keyevent 3; sleep 64; go; sleep 2; pin; sees "asks who is there after a minute away" "I heard" 60
+adb shell am force-stop $P; go; sleep 3; shot 10-locked; adb shell input keyevent 4; sees "is locked after a restart" "Is It You"
+words >/dev/null; tap "Unlock AIDirectio"; pin; sees "opens again" "on Your Mind" 60
+check "writes no log" "$(adb shell "cat $D/files/tailscale/tailscaled.log?.txt" | wc -c)" 0
+check "keeps the keys locked" "$(adb shell "cat $D/shared_prefs/*.xml" | grep -ciE 'privkey|cHJpdmtle|ByaXZrZX|wcml2a2V5')" 0
+check "leaves no chat on the phone" "$(adb shell "grep -rlE 'I heard|bold' $D" | wc -l)" 0
+if [ "${NEARBY:-yes}" = yes ]; then
+  device=$(owner GET /devices | grep -oE '"id":"[0-9a-f]+"' | grep -oE '[0-9a-f]{16}')
+  owner DELETE "/devices/$device"; write gone; sees "is out once removed at home" "This Phone Isn" 30; shot 11-removed
+else
+  adb shell cmd uimode night yes >/dev/null; sleep 3; shot 12-dark
+  adb shell settings put system font_scale 2.0; sleep 4; sees "can be used with letters twice as big" "Write a message"; shot 15-big
+  adb shell settings put system font_scale 1.0; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
+  sees "can be used lying down" "Write a message"; shot 16-wide; adb shell settings put system user_rotation 0; sleep 4
+  words >/dev/null; tap Connection; sleep 3; words >/dev/null; shot 13-dark; tap "Remove This Phone"; sleep 2; words >/dev/null; shot 14-sure
+  # The button in the question lies above the one behind it, and comes last.
+  b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E 'text="Remove This Phone"' | tail -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  sees "forgets everything when asked" "Get Started" 30; sleep 5
+  check "has no way home any more" "$(adb shell "cat $D/shared_prefs/home.xml" | grep -c 'host')" 0
+  tap "Get Started"; sees "left the private network" "Sign In to Tailscale" 40
+fi
+check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
+exit $bad

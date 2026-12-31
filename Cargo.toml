@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/chats", "crates/connection", "crates/download", "crates/gateway", "crates/hardware", "crates/helper", "crates/models", "crates/sources", "app/src-tauri"]
+# The desktop shell needs system libraries (see README); the other parts do not.
+default-members = ["crates/chats", "crates/connection", "crates/download", "crates/gateway", "crates/hardware", "crates/helper", "crates/models", "crates/sources"]
+
+[workspace.package]
+version = "0.3.1"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# Checking and unpacking almost 2 GB takes minutes without optimisation, even while developing.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.ruzstd]
+opt-level = 3
+[profile.dev.package.tar]
+opt-level = 3

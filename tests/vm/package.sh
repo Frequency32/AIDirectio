@@ -1,0 +1,69 @@
+#!/bin/bash
+# Tries a package on a clean system: package.sh <package> [<size of the ollama archive>]. Runs in the virtual machine
+# (see run.sh), or in a container without the size; then only the installing, the window and the removing are tried.
+set -uo pipefail
+package=$PWD/$1 size=${2:-}
+failed=0
+good() { if "${@:2}" >/tmp/out 2>&1; then echo "  ok    $1"; else echo "  FAIL  $1"; tail -8 /tmp/out; failed=1; fi; }
+bad() { if "${@:2}" >/tmp/out 2>&1; then echo "  FAIL  $1"; tail -8 /tmp/out; failed=1; else echo "  ok    $1"; fi; }
+sudo() { if [ "$(id -u)" = 0 ]; then "$@"; else command sudo "$@"; fi; }
+. /etc/os-release
+echo "$PRETTY_NAME"
+helper=/usr/libexec/aidirectio/aidirectio-helper
+case "$ID" in
+  fedora) add() { sudo dnf -y install "$@"; }; again() { sudo dnf -y reinstall "$package"; }; away() { sudo dnf -y remove aidirectio; }; screen="xorg-x11-server-Xvfb xwininfo" ;;
+  arch) sudo pacman -Sy --noconfirm archlinux-keyring >/dev/null 2>&1; sudo pacman -Su --noconfirm >/tmp/up 2>&1 || tail -3 /tmp/up
+    add() { case "$1" in /*) sudo pacman -U --noconfirm "$@" ;; *) sudo pacman -S --needed --noconfirm "$@" ;; esac; }; again() { sudo pacman -U --noconfirm "$package"; }; away() { sudo pacman -R --noconfirm aidirectio; }; screen="xorg-server-xvfb xorg-xauth xorg-xwininfo" ;;
+  *) export DEBIAN_FRONTEND=noninteractive; sudo apt-get update >/dev/null 2>&1
+    add() { sudo apt-get -y install "$@"; }; again() { sudo apt-get -y install --reinstall "$package"; }; away() { sudo apt-get -y remove aidirectio; }; screen="xvfb xauth x11-utils" ;;
+esac
+window() {
+  timeout 25 xvfb-run -a bash -c 'aidirectio & app=$!; for _ in $(seq 20); do sleep 1; xwininfo -root -tree | grep -q "\"AIDirectio\"" && { kill $app; exit 0; }; done; exit 1'
+}
+from_admin() { ! find /usr/bin/aidirectio /usr/libexec/aidirectio /usr/share/polkit-1/actions/io.github.frequency32.aidirectio.policy \( ! -user root -o -perm /6022 \) | grep .; }
+
+good "installs, with everything it needs" add "$package"
+bad "no library is missing" sh -c "ldd /usr/bin/aidirectio $helper /usr/libexec/aidirectio/aidirectio-gateway | grep 'not found'"
+for tool in ip pkexec xdg-open systemctl; do good "$tool is there" sh -c "command -v $tool"; done
+good "only the admin can change its programs" from_admin
+bad "no path of the computer that built it is inside" grep -l -a -E '/home/[a-z]+/' /usr/bin/aidirectio $helper
+good "it has a menu entry with an icon" test -f /usr/share/applications/aidirectio.desktop -a -f /usr/share/icons/hicolor/128x128/apps/aidirectio.png
+add $screen >/dev/null 2>&1
+good "the window opens" window
+bad "without the admin, the helper refuses" setpriv --reuid 65534 --clear-groups $helper install-ollama
+if [ -n "$size" ]; then
+  good "the system knows its question for the password" sh -c "pkaction --verbose --action-id io.github.frequency32.aidirectio.helper | grep -q 'implicit active: *auth_admin$'"
+  good "installs Ollama from its place" sh -c "sudo head -c $size /dev/disk/by-id/virtio-archive | sudo $helper install-ollama"
+  gateway() { curl -sf -m 60 --unix-socket /run/aidirectio/gateway.sock http://localhost/models; }
+  good "the gateway answers" gateway
+  sudo touch /var/lib/aidirectio/ollama/models/mine
+  good "the package can be installed again" again
+  good "and the engines go on" gateway
+  if [ -d new ]; then
+    version() { case "$ID" in fedora) rpm -q --qf '%{VERSION}' aidirectio ;; arch) pacman -Q aidirectio | sed 's/.* //; s/-.*//' ;; *) dpkg-query -W -f '${Version}' aidirectio ;; esac; }
+    case "$ID" in fedora) new=$(echo new/*.rpm) ;; arch) new=$(echo new/*.zst) ;; *) new=$(echo new/*.deb) ;; esac
+    before=$(version)
+    update() { python3 -I -c '
+import sys, pathlib
+for name in sys.argv[1:3]:
+    part = pathlib.Path(name).read_bytes(); sys.stdout.buffer.write(len(part).to_bytes(4, "big") + part)
+sys.stdout.buffer.write(pathlib.Path(sys.argv[3]).read_bytes())' new/SHA256SUMS new/SHA256SUMS.sig "$new" | sudo $helper install-update; }
+    sudo touch -d 2020-01-01 /opt/aidirectio/bin/aidirectio-gateway
+    good "a new version installs itself" update
+    good "it is really newer" test "$(printf '%s\n' "$before" "$(version)" | sort -V | tail -1)" != "$before"
+    bad "the services came along" sh -c "find /opt/aidirectio -name aidirectio-gateway ! -newermt 2021-01-01 | grep ."
+    good "the engines go on" gateway
+    good "the models stay" sudo test -e /var/lib/aidirectio/ollama/models/mine
+    bad "it can't be installed twice" update
+    good "nothing is left of the download" test ! -e /run/aidirectio-update
+  fi
+  good "it can be removed" away
+  bad "no service of it is left" sh -c "systemctl list-units --all --plain --no-legend 'aidirectio*' | grep -v not-found | grep . || ls /etc/systemd/system | grep aidirectio"
+  bad "nor the engines" test -e /opt/aidirectio
+  bad "nor anything that listens" test -e /run/aidirectio
+  good "but the models stay" sudo test -e /var/lib/aidirectio/ollama/models/mine
+else
+  good "it can be removed" away
+fi
+bad "its programs are gone" sh -c "ls -d /usr/bin/aidirectio /usr/libexec/aidirectio /usr/share/applications/aidirectio.desktop"
+exit $failed

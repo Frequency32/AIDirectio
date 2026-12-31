@@ -1,0 +1,20 @@
+[package]
+name = "aidirectio-helper"
+description = "The only part of AIDirectio that runs with admin rights, and only for a fixed list of actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Checks the signature of a new version. Pure Rust, and it uses the same sha2 as below.
+ed25519-dalek = { version = "3", default-features = false }
+# llama.cpp is published as .tar.gz
+flate2 = "1"
+ruzstd = "0.9"
+rustix = { version = "1", features = ["fs", "process"] }
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }

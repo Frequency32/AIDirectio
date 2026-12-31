@@ -1,0 +1,48 @@
+[Unit]
+Description=AIDirectio gateway, the only user of its AI engines
+# The second one is there only while other devices may connect.
+Requires=aidirectio-gateway.socket
+After=aidirectio-gateway.socket aidirectio-ollama-bridge.socket
+
+[Service]
+Type=exec
+User=aidirectio
+Group=aidirectio
+ExecStart=/opt/aidirectio/bin/aidirectio-gateway
+Sockets=aidirectio-gateway.socket aidirectio-phone.socket
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+# The devices the owner allowed.
+StateDirectory=aidirectio/gateway
+StateDirectoryMode=0700
+UMask=0077
+# After a crash, no copy of the memory, with a chat in it, goes to the disk.
+LimitCORE=0
+# Far more than it needs. Whatever a device sends, the computer keeps going.
+MemoryMax=1G
+TasksMax=256
+
+# It works only through socket files, so it gets no network at all.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

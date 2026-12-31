@@ -1,0 +1,3 @@
+# The gateway, and Ollama. Two users, so neither can touch the other's files. Nobody can log in as them.
+u aidirectio - "AIDirectio gateway" - -
+u aidirectio-ollama - "AIDirectio Ollama" - -

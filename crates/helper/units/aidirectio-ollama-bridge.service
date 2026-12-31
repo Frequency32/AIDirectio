@@ -1,0 +1,44 @@
+[Unit]
+Description=The only way to AIDirectio's Ollama
+Requires=aidirectio-ollama-bridge.socket
+# Not `Requires` or `BindsTo`: if Ollama can't start, the bridge has to start all the same and turn the request away.
+# Otherwise systemd tries again and again for the waiting request, and then closes the socket file for good.
+Wants=aidirectio-ollama.service
+PartOf=aidirectio-ollama.service
+# Many requests in a row while Ollama can't start must not close the socket file either.
+StartLimitIntervalSec=0
+After=aidirectio-ollama.service aidirectio-ollama-bridge.socket
+JoinsNamespaceOf=aidirectio-ollama.service
+
+[Service]
+Type=exec
+User=aidirectio-ollama
+Group=aidirectio-ollama
+ExecStart=/opt/aidirectio/bin/aidirectio-helper bridge
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+# After a crash, no copy of the memory, with a chat in it, goes to the disk.
+LimitCORE=0
+
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

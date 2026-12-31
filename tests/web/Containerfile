@@ -1,0 +1,7 @@
+# The three kinds of browsers, for tests/web/test.sh. WebKit is what Safari is made of, and every browser on an iPhone.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf -q -y --setopt=install_weak_deps=False install chromium-headless firefox webkitgtk6.0 xorg-x11-server-Xvfb dbus-daemon \
+    python3 python3-websockets python3-cryptography curl procps-ng qrencode gstreamer1-plugins-good gstreamer1-plugins-bad-free && dnf clean all
+# WebKit's own small browser for tests is only in the package for developers, which would bring a lot more along.
+RUN dnf -q -y --setopt=install_weak_deps=False install webkit2gtk4.1 dnf-plugins-core && cd /tmp && dnf -q download webkit2gtk4.1-devel --arch x86_64 \
+    && rpm -i --nodeps webkit2gtk4.1-devel-*.rpm && rm webkit2gtk4.1-devel-*.rpm && dnf clean all

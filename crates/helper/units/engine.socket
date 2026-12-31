@@ -1,0 +1,13 @@
+[Unit]
+Description=The only way to AIDirectio's ENGINE, for its gateway alone
+
+[Socket]
+ListenStream=/run/aidirectio/ENGINE.sock
+SocketUser=aidirectio
+SocketGroup=aidirectio
+SocketMode=0600
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

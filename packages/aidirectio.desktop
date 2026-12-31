@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AIDirectio
+Comment=Private AI at home, reachable from anywhere
+Exec=aidirectio
+Icon=aidirectio
+Categories=Utility;
+Keywords=AI;Chat;Ollama;
+StartupWMClass=aidirectio

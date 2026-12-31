@@ -1,0 +1,12 @@
+# Wraps what inside.sh has built; it isn't for building on Arch by hand.
+pkgname=aidirectio
+pkgver=$VERSION
+pkgrel=1
+pkgdesc="Private AI at home, reachable from anywhere"
+arch=(x86_64)
+url="https://github.com/Frequency32/AIDirectio"
+license=(GPL-3.0-only)
+depends=(webkit2gtk-4.1 gtk3 dbus polkit iproute2 xdg-utils systemd)
+options=(!strip !debug)
+install=aidirectio.install
+package() { cp -a "$TREE/." "$pkgdir/"; }

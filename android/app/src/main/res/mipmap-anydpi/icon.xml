@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The last one is for people who let Android colour their icons after the wallpaper. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icon_back" />
+    <foreground android:drawable="@drawable/icon_front" />
+    <monochrome android:drawable="@drawable/icon_mono" />
+</adaptive-icon>

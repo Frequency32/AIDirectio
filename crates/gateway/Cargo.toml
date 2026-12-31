@@ -1,0 +1,31 @@
+[package]
+name = "aidirectio-gateway"
+description = "The only door to the AI engines on this computer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aidirectio-models = { path = "../models" }
+base64ct = { version = "1.8", features = ["alloc"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+futures-util = { version = "0.3", default-features = false }
+http-body-util = "0.1"
+getrandom = "0.4"
+hmac = "0.13"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+listenfd = "1"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1.55", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "time"] }
+
+[dev-dependencies]
+aidirectio-chats = { path = "../chats" }
+tower = { version = "0.5", features = ["util"] }
