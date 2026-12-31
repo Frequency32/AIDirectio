@@ -65,6 +65,24 @@ test("deleting everything needs the word DELETE", () => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   flushSync();
   expect(last().disabled).toBe(false);
+  // In the design preview it only says so.
+  last().click();
+  flushSync();
+  expect(text()).toContain("In the real app");
+});
+
+test("starting with the session is off until the user wants it", () => {
+  show(Settings);
+  const box = [...document.querySelectorAll("label")].find((one) => one.textContent?.includes("when I log in"))!.querySelector("input")!;
+  expect(box.checked).toBe(false);
+});
+
+test("closing the window keeps AIDirectio running until the user wants something else", () => {
+  show(Settings);
+  const ways = [...document.querySelectorAll<HTMLInputElement>('input[name="after"]')];
+  expect(ways.map((one) => [one.value, one.checked])).toEqual([["stay", true], ["exit", false]]);
+  // Without an icon in the task bar, this is the only way to exit.
+  expect([...document.querySelectorAll("button")].some((one) => one.textContent === "Exit the Program")).toBe(true);
 });
 
 test("the engine comes before the model, and Ollama is suggested", () => {

@@ -36,6 +36,27 @@ if [ -n "$size" ]; then
   good "installs Ollama from its place" sh -c "sudo head -c $size /dev/disk/by-id/virtio-archive | sudo $helper install-ollama"
   gateway() { curl -sf -m 60 --unix-socket /run/aidirectio/gateway.sock http://localhost/models; }
   good "the gateway answers" gateway
+  # The small program that needs no password. Only a login at the computer itself counts, so one is made here.
+  switch=/usr/libexec/aidirectio/aidirectio-switch
+  at_desk() {
+    local end user=$1; shift
+    sudo chvt 7; sudo rm -f /tmp/desk
+    sudo systemd-run -q --wait --collect --uid="$user" -p PAMName=login -p TTYPath=/dev/tty7 -p TTYVHangup=yes -p StandardInput=tty-force -p StandardOutput=file:/tmp/desk -p StandardError=inherit \
+      -E XDG_SEAT=seat0 -E XDG_VTNR=7 -E XDG_SESSION_TYPE=tty -E XDG_SESSION_CLASS=user sh -c 'sleep 1; "$@"; exit $?' sh "$@"
+    end=$?; sudo cat /tmp/desk; return $end
+  }
+  some() { systemctl list-units --plain --no-legend --state=active 'aidirectio*' | grep .; }
+  bad "from far away, the services can't be stopped without the password" sh -c "pkexec --disable-internal-agent $switch rest"
+  command -v chvt >/dev/null || add kbd >/dev/null 2>&1
+  good "at the computer, its owner can" at_desk "$(id -u)" pkexec $switch rest
+  bad "then nothing of it runs" some
+  bad "nor will after a restart" sh -c "ls /etc/systemd/system/sockets.target.wants | grep aidirectio"
+  bad "nobody answers" gateway
+  sudo useradd -m other
+  bad "another user can't start them" at_desk "$(id -u other)" pkexec $switch wake
+  bad "and nothing else goes without the password" at_desk "$(id -u)" pkexec --disable-internal-agent $helper remove-ollama
+  good "the owner can start them" at_desk "$(id -u)" pkexec $switch wake
+  good "and the gateway answers again" gateway
   sudo touch /var/lib/aidirectio/ollama/models/mine
   good "the package can be installed again" again
   good "and the engines go on" gateway

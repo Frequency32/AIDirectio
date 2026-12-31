@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import android.app.Application
 import android.app.KeyguardManager
@@ -452,7 +452,7 @@ class Brain(application: Application) : AndroidViewModel(application) {
     private companion object {
         /** After so long in the background, the app asks again who is there. */
         const val REST = 60_000L
-        /** With these, a phone can still chat. An older gateway says only "failed". */
-        val NOT_SAVING = setOf("chats-away", "chats-not-allowed", "no-password-store", "password-store-locked", "chat-key-missing", "failed")
+        /** With these, a phone can still chat. An older gateway knows nothing of saved chats. */
+        val NOT_SAVING = setOf("chats-away", "chats-not-allowed", "no-password-store", "password-store-locked", "chat-key-missing", "failed", "old-home")
     }
 }

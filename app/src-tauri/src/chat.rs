@@ -122,6 +122,20 @@ impl<'a> Answering<'a> {
     }
 }
 
+impl Talk {
+    /// Until this is dropped, no answer is written and no chat changed.
+    pub fn quiet(&self) -> Result<impl Drop + '_, String> {
+        Answering::start(self)
+    }
+
+    pub fn delete_all(&self, app: &AppHandle) -> Result<(), String> {
+        // Held to the end, so that no device saves something with the old key meanwhile.
+        let mut store = self.store.lock().expect("no panics");
+        *store = None;
+        kept::delete_all(&folder(app)?).map_err(word)
+    }
+}
+
 impl Drop for Answering<'_> {
     fn drop(&mut self) {
         *self.0.connection.lock().expect("no panics") = None;
@@ -346,8 +360,5 @@ pub fn search_chats(app: AppHandle, talk: State<Talk>, words: &str) -> Result<Ve
 #[tauri::command(async)]
 pub fn delete_all_chats(app: AppHandle, talk: State<Talk>) -> Result<(), String> {
     let _changing = Answering::start(&talk)?;
-    // Held to the end, so that no device saves something with the old key meanwhile.
-    let mut store = talk.store.lock().expect("no panics");
-    *store = None;
-    kept::delete_all(&folder(&app)?).map_err(word)
+    talk.delete_all(&app)
 }

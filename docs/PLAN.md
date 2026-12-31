@@ -13,7 +13,7 @@
 ## How it fits together
 - **Home app** (Tauri: Rust with a web-style interface): setup wizard, chat, models and dashboard.
 - **Gateway** (small background service): the only door to the AI. Ollama, llama.cpp and KoboldCpp listen only on the computer itself, because [Ollama's local API has no login and many exposed servers have been abused](https://labs.cloudsecurityalliance.org/research/csa-research-note-exposed-ollama-third-party-occupation-2026/).
-- **Android app:** scan a QR code at home once, then chat from anywhere. The website looks the same and does the same, and can be installed as an app on iPhones, iPads and computers.
+- **Android app (AIDIter):** scan a QR code at home once, then chat from anywhere. The website looks the same and does the same, and can be installed as an app on iPhones, iPads and computers.
 - **Accounts inside:** every chat and device belongs to a person from day one, so adding family later needs no rebuild.
 
 ## Linux support
@@ -57,7 +57,7 @@ Steps 1 to 6 and 8 are done.
 6. Android app, given out as a signed APK: first a test app with Tailscale built in, then pairing and chat, then chats saved at home and shared by both.
 7. WireGuard, for homes with a public IP.
    Before step 8: a new look for the desktop and the Android app ([its rules](DESIGN.md)). WireGuard comes after step 8.
-8. Security review, signed packages and updates (GitHub Releases is the source; the apps look once a day, and the user decides). **First release.**
+8. Security review, signed packages and updates (GitHub Releases is the source; the apps look once a day, and the user decides; the desktop app and AIDIter have releases of their own). **First release.**
 9. Later: family members, AMD and Intel graphics, ZeroTier, Cloudflare, images, voice and documents. A security review from outside.
 
 **Testing:** automated tests for each step, fake routers for CGNAT cases, simulated driver faults, clean virtual machines for each distro, and real use on a laptop with an RTX 4060.

@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-const proofs = "../../crates/helper/tests/release/"
+const proofs = "testdata/"
 
 func proof(t *testing.T, name string) []byte {
 	text, err := os.ReadFile(proofs + name)
@@ -29,7 +29,7 @@ func (s steps) Step(done, all int64) bool { return s(done, all) }
 func TestAChangeAnywhereIsNoticed(t *testing.T) {
 	list, signature := proof(t, "SHA256SUMS"), proof(t, "SHA256SUMS.sig")
 	key, _ := hex.DecodeString(strings.TrimSpace(string(proof(t, "key"))))
-	if found, err := find(list, signature, key); err != nil || found.name != "AIDirectio-9.10.0.apk" || found.version != "9.10.0" {
+	if found, err := find(list, signature, key); err != nil || found.name != "AIDIter-9.10.0.apk" || found.version != "9.10.0" {
 		t.Fatal(found, err)
 	}
 	for at := range list {
@@ -84,7 +84,7 @@ func TestVersions(t *testing.T) {
 }
 
 func TestOnlyTheGenuineFileStays(t *testing.T) {
-	files := map[string][]byte{"SHA256SUMS": proof(t, "SHA256SUMS"), "SHA256SUMS.sig": proof(t, "SHA256SUMS.sig"), "AIDirectio-9.10.0.apk": []byte("a new version")}
+	files := map[string][]byte{"SHA256SUMS": proof(t, "SHA256SUMS"), "SHA256SUMS.sig": proof(t, "SHA256SUMS.sig"), "aiditer-v9.10.0/AIDIter-9.10.0.apk": []byte("a new version")}
 	server := httptest.NewServer(http.HandlerFunc(func(answer http.ResponseWriter, asked *http.Request) {
 		if file, there := files[strings.TrimPrefix(asked.URL.Path, "/")]; there {
 			answer.Write(file)
@@ -93,9 +93,9 @@ func TestOnlyTheGenuineFileStays(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	before := [2]string{releases, owner}
-	releases, owner = server.URL, strings.TrimSpace(string(proof(t, "key")))
-	defer func() { releases, owner = before[0], before[1] }()
+	before := [3]string{list, releases, owner}
+	list, releases, owner = server.URL, server.URL, strings.TrimSpace(string(proof(t, "key")))
+	defer func() { list, releases, owner = before[0], before[1], before[2] }()
 	// Tailscale's start moves it to a folder that is gone by now.
 	t.Setenv("TMPDIR", "/tmp")
 	path := filepath.Join(t.TempDir(), "app")
@@ -119,9 +119,14 @@ func TestOnlyTheGenuineFileStays(t *testing.T) {
 	try("", "0.5.1", yes)
 	try("no-newer", "9.10.0", yes)
 	try("update-offline", "0.5.1", steps(func(int64, int64) bool { return false }))
-	files["AIDirectio-9.10.0.apk"] = []byte("a bad version")
+	files["aiditer-v9.10.0/AIDIter-9.10.0.apk"] = []byte("a bad version")
 	try("not-genuine", "0.5.1", yes)
-	files["SHA256SUMS"] = proof(t, "odd")
+	// A genuine list of the other app, in the wrong place.
+	files["SHA256SUMS"], files["SHA256SUMS.sig"] = proof(t, "other"), proof(t, "other.sig")
+	if got := Newest("0.5.1"); got != `{"version":"","problem":""}` {
+		t.Error(got)
+	}
+	files["SHA256SUMS"] = append(proof(t, "SHA256SUMS"), '\n')
 	try("not-genuine", "0.5.1", yes)
 	delete(files, "SHA256SUMS")
 	if got := Newest("0.5.1"); got != `{"version":"","problem":""}` {

@@ -3,5 +3,5 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "AIDirectio"
+rootProject.name = "AIDIter"
 include(":app")

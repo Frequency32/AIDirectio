@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- What the system says when AIDirectio asks for the password. It asks every time, and only the program at this path,
-     which only the admin can change, may be started. -->
+     which only the admin can change, may be started. The second program can only stop and start AIDirectio's services.
+     Whoever sits at the computer may do that without the password; everybody else is asked. -->
 <policyconfig>
   <vendor>AIDirectio</vendor>
   <action id="io.github.frequency32.aidirectio.helper">
@@ -14,5 +15,16 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aidirectio/aidirectio-helper</annotate>
+  </action>
+  <action id="io.github.frequency32.aidirectio.switch">
+    <description>Stop and start AIDirectio's services</description>
+    <message>AIDirectio wants to stop or start its services</message>
+    <icon_name>aidirectio</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aidirectio/aidirectio-switch</annotate>
   </action>
 </policyconfig>

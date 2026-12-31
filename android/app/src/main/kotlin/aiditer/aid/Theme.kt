@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme

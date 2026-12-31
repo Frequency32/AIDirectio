@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs inside the container with the virtual phone; started by test.sh.
 export ANDROID_SERIAL=emulator-5554
-P=aidirectio.aid
+P=aiditer.aid
 bad=0
 # What the camera sees: a code from somebody else. It lies beside the middle, because the virtual camera shifts
 # and turns every picture, in Android's own camera app too.
@@ -33,7 +33,7 @@ vpns() { adb shell dumpsys connectivity | grep 'NetworkAgentInfo{' | grep -c 'Tr
 mkdir -p /work/shots; adb shell settings put system screen_off_timeout 1800000
 go; sees "wants a screen lock" "Set a Screen Lock First"
 adb shell locksettings set-pin 1234 >/dev/null; adb shell am force-stop $P; go
-sees "welcomes" "Get Started"; shot 1-welcome; tap "Get Started"
+sees "welcomes" "Get Started"; [ -n "${NEWS:-}" ] || sees "says what it belongs to" "The Android App for AIDirectio" 3; shot 1-welcome; tap "Get Started"
 sees "asks to sign in" "Sign In to Tailscale"; shot 2-sign-in; tap "Open Tailscale"
 for _ in $(seq 40); do
   id=$(adb shell dumpsys activity activities | grep -oE 'http://hs:8080/[^ ]*hskey[^ ]*' | head -1 | sed 's|.*/||' | tr -d '\r'); [ -n "$id" ] && break; sleep 0.5
@@ -53,16 +53,16 @@ sleep 3; pin; sees "opens the chat" "on Your Mind" 60; shot 6-chat
 sees "says that nothing is saved" "allow this phone to see saved chats" 5
 if [ -n "${NEWS:-}" ]; then
   has() { adb shell dumpsys package $P | grep -oE 'versionName=[0-9.]+' | head -1 | cut -d= -f2; }
-  old=$(has); new=$(basename /work/web/*.apk .apk | cut -d- -f2)
-  sees "says that a new version is ready" "AIDirectio $new is ready" 30; shot 30-ready
-  cp /work/web/*.apk /work/good.apk; printf x >> "$(ls /work/web/*.apk)"
+  old=$(has); apk=$(find /work/web -name "*.apk"); new=$(basename "$apk" .apk | cut -d- -f2); own=AIDIter
+  sees "says that a new version is ready" "$own $new is ready" 30; shot 30-ready
+  cp "$apk" /work/good.apk; printf x >> "$apk"
   tap 'Update"'; sees "refuses a changed one" "Download Isn" 30; shot 31-changed
   check "keeps nothing of it" "$(adb shell ls $D/cache | grep -c apk)" 0
-  cat /work/good.apk > "$(ls /work/web/*.apk)"
-  tap 'Update"'; sees "Android wants the user to allow this app first" "Allow AIDirectio to install apps" 40; shot 32-allow
+  cat /work/good.apk > "$apk"
+  tap 'Update"'; sees "Android wants the user to allow this app first" "Allow AID[A-Za-z]* to install apps" 40; shot 32-allow
   tap "Always allow"
   sees "Android asks" "Update this app?" 20; shot 33-android; check "nothing is installed yet" "$(has)" "$old"
-  tap 'Cancel"'; sleep 2; go; sleep 2; sees "can be tried again after a no" "AIDirectio $new is ready" 15
+  tap 'Cancel"'; sleep 2; go; sleep 2; sees "can be tried again after a no" "$own $new is ready" 15
   tap 'Update"'; sees "Android asks again" "Update this app?" 40; tap 'Update"'
   for _ in $(seq 30); do [ "$(has)" = "$new" ] && break; sleep 1; done
   check "the new version is installed" "$(has)" "$new"
@@ -125,7 +125,7 @@ check "other programs can't use it" "$(adb shell 'nc -w 3 -z 100.64.0.1 80 2>/de
 adb shell svc wifi disable; sleep 6; adb shell input keyevent 4; go; write mobile; sees "goes on with mobile data" "I heard [579] messages" 60
 adb shell input keyevent 3; sleep 64; go; sleep 2; pin; sees "asks who is there after a minute away" "I heard" 60
 adb shell am force-stop $P; go; sleep 3; shot 10-locked; adb shell input keyevent 4; sees "is locked after a restart" "Is It You"
-words >/dev/null; tap "Unlock AIDirectio"; pin; sees "opens again" "on Your Mind" 60
+words >/dev/null; tap "Unlock AIDIter"; pin; sees "opens again" "on Your Mind" 60
 check "writes no log" "$(adb shell "cat $D/files/tailscale/tailscaled.log?.txt" | wc -c)" 0
 check "keeps the keys locked" "$(adb shell "cat $D/shared_prefs/*.xml" | grep -ciE 'privkey|cHJpdmtle|ByaXZrZX|wcml2a2V5')" 0
 check "leaves no chat on the phone" "$(adb shell "grep -rlE 'I heard|bold' $D" | wc -l)" 0

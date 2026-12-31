@@ -50,8 +50,8 @@ case "$PART" in
     printf '%s' "$passphrase" | "$(gpgconf --list-dirs libexecdir)/gpg-preset-passphrase" --preset "$grip"
     # It wants to know the screen for asking, but nothing is asked here.
     export GPG_TTY=/dev/null
-    rpmsign --define "_gpg_name $key" --define "_gpg_digest_algo sha512" --define "__gpg /usr/bin/gpg" --addsign ./*.rpm >/dev/null
-    for one in *.pkg.tar.zst; do pgp --local-user "$key" --detach-sign -o "$one.sig" "$one"; done
+    [ -z "$(ls ./*.rpm 2>/dev/null)" ] || rpmsign --define "_gpg_name $key" --define "_gpg_digest_algo sha512" --define "__gpg /usr/bin/gpg" --addsign ./*.rpm >/dev/null
+    shopt -s nullglob; for one in *.pkg.tar.zst; do pgp --local-user "$key" --detach-sign -o "$one.sig" "$one"; done
     sha256sum -- * > /dev/shm/sums; mv /dev/shm/sums SHA256SUMS
     pgp --local-user "$key" --armor --detach-sign -o SHA256SUMS.asc SHA256SUMS
     # The same for the apps, which read only this one form.

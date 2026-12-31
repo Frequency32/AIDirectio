@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL

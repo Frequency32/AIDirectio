@@ -25,6 +25,10 @@ pub struct Work {
 }
 
 impl Work {
+    pub fn is_busy(&self) -> bool {
+        self.busy.load(Ordering::SeqCst)
+    }
+
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
     }
@@ -172,7 +176,12 @@ pub fn remove_ollama(work: State<Work>, models: bool) -> Result<(), &'static str
 
 /// Runs the helper with admin rights, after the system has asked for the password. `tell` gets each line it writes.
 pub fn help(arguments: &[&str], input: Stdio, tell: impl FnMut(String)) -> Result<(), &'static str> {
-    run(arguments, input, |_| {}, tell)
+    run("aidirectio-helper", arguments, input, |_| {}, tell)
+}
+
+/// Stops or starts the services: `rest` or `wake`. The user at the computer isn't asked for the password.
+pub fn switch(word: &str) -> Result<(), &'static str> {
+    run("aidirectio-switch", &[word], Stdio::null(), |_| {}, |_| {})
 }
 
 /// The same, with some files handed over one after the other.
@@ -188,16 +197,17 @@ pub fn help_with(arguments: &[&str], files: Vec<File>, tell: impl FnMut(String))
             }
         });
     };
-    run(arguments, Stdio::piped(), hand_over, tell)
+    run("aidirectio-helper", arguments, Stdio::piped(), hand_over, tell)
 }
 
 fn run(
+    program: &str,
     arguments: &[&str],
     input: Stdio,
     started: impl FnOnce(Option<ChildStdin>),
     tell: impl FnMut(String),
 ) -> Result<(), &'static str> {
-    let helper = helper().ok_or("no-helper")?;
+    let helper = helper(program).ok_or("no-helper")?;
     let mut running = Command::new("/usr/bin/pkexec")
         .arg(helper)
         .args(arguments)
@@ -226,14 +236,14 @@ fn run(
     }
 }
 
-fn helper() -> Option<PathBuf> {
+fn helper(name: &str) -> Option<PathBuf> {
     // Installed by the package, where only the admin can change it.
-    let installed = PathBuf::from("/usr/libexec/aidirectio/aidirectio-helper");
+    let installed = Path::new("/usr/libexec/aidirectio").join(name);
     if installed.exists() {
         return Some(installed);
     }
     // While developing, the one built beside the app.
-    let beside = std::env::current_exe().ok()?.with_file_name("aidirectio-helper");
+    let beside = std::env::current_exe().ok()?.with_file_name(name);
     (cfg!(debug_assertions) && beside.exists()).then_some(beside)
 }
 

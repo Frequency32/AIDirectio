@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -63,7 +63,7 @@ fun Chats(brain: Brain, drawer: DrawerState, close: () -> Unit) {
     ModalDrawerSheet(drawer) {
         Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
             Row(Modifier.padding(start = 8.dp, top = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                House(40.dp, MaterialTheme.colorScheme.secondary)
+                Gate(40.dp, MaterialTheme.colorScheme.secondary)
                 Text(stringResource(R.string.chats), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized)
             }
             FilledTonalButton({ brain.fresh(); close() }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_chat)) }

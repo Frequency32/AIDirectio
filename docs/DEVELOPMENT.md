@@ -28,7 +28,13 @@ Needs only podman. They end up in `target/packages`. `release/sign.sh` signs the
 
     packages/build.sh
 
-To publish a version, upload everything in `target/release` to one GitHub release: as a draft first, and publish it once all files are there. The apps look at the newest release, so each one needs the Android app too.
+## Publish a version
+AIDirectio and AIDIter, the Android app, are released apart from each other. Each has its own number, its own files and its own signed list. `release/sign.sh aidirectio` or `release/sign.sh aiditer` signs one of them.
+
+- **AIDirectio:** upload everything in `target/release/aidirectio` to a release `v<version>`, as a draft first. Publish it as the latest one: the desktop app always looks at that.
+- **AIDIter:** upload everything in `target/release/aiditer` to a release `aiditer-v<version>`, as a draft first. Publish it, but **never as the latest one**, or the desktop app finds no version of its own. Then copy `SHA256SUMS` and `SHA256SUMS.sig` into `release/aiditer` and commit them: this is where the app looks. In this order, since the list has to name a file that is there.
+
+Either app may be older than the other. The gateway keeps answering what older apps ask. Where that is impossible, it answers 426, and AIDIter tells the user to update it. What the gateway doesn't know it answers with 404, and AIDIter then says that the computer at home needs the update.
 
 ## See what the computer check finds
 This only reads, and needs no desktop libraries:
@@ -52,7 +58,7 @@ This only reads, and needs no desktop libraries:
 | `crates/helper` | The only part with admin rights, with a fixed list of actions |
 | `crates/chats` | The encrypted chats |
 | `crates/hardware`, `connection`, `models`, `sources`, `download` | The computer check, the connection check, the list of models, and downloads that are checked |
-| `android` | The Android app in Kotlin, and Tailscale inside it in Go (`link`) |
+| `android` | AIDIter, the Android app, in Kotlin, and Tailscale inside it in Go (`link`) |
 | `packages`, `release`, `tests` | Building, signing and testing |
 
 [Plan](PLAN.md) · [Threat model](THREAT_MODEL.md) · [Rules for the look](DESIGN.md)

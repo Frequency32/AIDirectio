@@ -233,6 +233,11 @@ fn downloads(folder: &Folder) -> Option<PathBuf> {
     private_folder(&place.join(DOWNLOADS))
 }
 
+/// The folder for unfinished downloads, if it is beside the models. Otherwise they are in the cache.
+pub fn unfinished() -> Option<PathBuf> {
+    downloads(&folder())
+}
+
 /// Makes a folder only this user can open. `None` if that isn't possible, or if something else has this name.
 fn private_folder(path: &Path) -> Option<PathBuf> {
     let _ = fs::DirBuilder::new().mode(0o700).create(path);

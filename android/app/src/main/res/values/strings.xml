@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AIDirectio</string>
-    <string name="welcome">Your Own AI, Anywhere</string>
+    <string name="app_name">AIDIter</string>
+    <string name="made_for">The Android App for AIDirectio</string>
     <string name="welcome_text">Chat with the AI on your computer at home. Only your devices can get in, and nothing you write goes to a company\'s AI.</string>
     <string name="get_started">Get Started</string>
     <string name="no_lock">Set a Screen Lock First</string>
-    <string name="no_lock_text">This phone has no PIN, pattern or password. AIDirectio needs one, because it guards the way to your home.</string>
+    <string name="no_lock_text">This phone has no PIN, pattern or password. AIDIter needs one, because it guards the way to your home.</string>
     <string name="settings">Open Settings</string>
     <string name="locked">Is It You?</string>
     <string name="locked_text">Your fingerprint or screen lock opens the way to your home.</string>
-    <string name="unlock">Unlock AIDirectio</string>
+    <string name="unlock">Unlock AIDIter</string>
     <string name="starting">One Moment</string>
     <string name="starting_text">Your private network is starting inside this app.</string>
     <string name="opening">Knocking at Home</string>
     <string name="opening_text">Your computer is being reached. The first time can take a while.</string>
     <string name="sign_in">Sign In to Tailscale</string>
-    <string name="sign_in_text">Tailscale\'s own page opens in your browser. Use the same account as on your computer, then come back here. AIDirectio never sees your password, and you don\'t need the Tailscale app.</string>
+    <string name="sign_in_text">Tailscale\'s own page opens in your browser. Use the same account as on your computer, then come back here. AIDIter never sees your password, and you don\'t need the Tailscale app.</string>
     <string name="open_page">Open Tailscale\'s Page</string>
     <string name="no_browser">No web browser could be opened. Install one, then try again.</string>
     <string name="approval">This Phone Needs Approval</string>
@@ -27,7 +27,7 @@
     <string name="scan">Scan the Code</string>
     <string name="scan_text">On your computer, open AIDirectio, go to Devices and choose Add a Device. Then point your camera at the code.</string>
     <string name="open_camera">Open the Camera</string>
-    <string name="camera_text">AIDirectio may not use the camera. Allow it in the settings, only to read this code. No picture is kept.</string>
+    <string name="camera_text">AIDIter may not use the camera. Allow it in the settings, only to read this code. No picture is kept.</string>
     <string name="number">Compare This Number</string>
     <string name="number_text">Your computer has to show the same number. If it does, allow this phone there.</string>
     <string name="code_over">This Code No Longer Works</string>
@@ -53,9 +53,9 @@
     <string name="no_model">No Model Yet</string>
     <string name="no_model_text">Add a model on your computer first.</string>
     <string name="no_tailscale">The Private Network Didn\'t Start</string>
-    <string name="no_tailscale_text">Close AIDirectio, open it again, and check that this phone is online.</string>
+    <string name="no_tailscale_text">Close AIDIter, open it again, and check that this phone is online.</string>
     <string name="away">Your Home Computer Isn\'t Answering</string>
-    <string name="away_text">Check that it\'s switched on, and that Devices is open to your phone there.</string>
+    <string name="away_text">Check that it\'s switched on, that AIDirectio is running there, and that Devices is open to your phone.</string>
     <string name="failed">That Didn\'t Work</string>
     <string name="failed_text">Try again.</string>
     <string name="again">Try Again</string>
@@ -91,7 +91,7 @@
     <string name="news">Look for New Versions</string>
     <string name="news_text">Once a day, the app asks GitHub. GitHub sees your internet address, and nothing about you or your chats.</string>
     <string name="update">Update</string>
-    <string name="update_ready">AIDirectio %1$s is ready. It\'s signed by its maker.</string>
+    <string name="update_ready">AIDIter %1$s is ready. It\'s signed by its maker.</string>
     <string name="update_loading">Downloading the new version…</string>
     <string name="update_asks">Now Android asks if you want it. The app closes then; open it again.</string>
     <string name="update_offline">The Download Didn\'t Work</string>
@@ -126,4 +126,8 @@
     <string name="remove_title">Remove This Phone?</string>
     <string name="remove_text">It forgets your home and leaves your private network. To use it again, sign in and scan a new code. Remove it under Devices on your computer too.</string>
     <string name="keep">Keep It</string>
+    <string name="old_home">Update AIDirectio at Home First</string>
+    <string name="old_home_text">This app is newer than AIDirectio on your computer and needs something it can\'t do yet. Open AIDirectio there and choose Update.</string>
+    <string name="old_app">Update This App First</string>
+    <string name="old_app_text">AIDirectio on your computer is newer and no longer understands this version. If no update is offered here, get the newest AIDIter from the page where you downloaded it.</string>
 </resources>

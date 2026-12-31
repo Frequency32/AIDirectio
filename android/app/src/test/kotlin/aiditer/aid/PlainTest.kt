@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter

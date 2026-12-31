@@ -10,7 +10,7 @@ AIDirectio sets up a private AI on a Linux computer and lets your own phone, tab
 - **Sets everything up.** It checks your computer, suggests a model that suits it, and installs it. No terminal needed.
 - **Three engines:** Ollama, llama.cpp and KoboldCpp, all without access to the internet or your files.
 - **Private chats,** encrypted on your disk, with the key in your system's password store.
-- **From anywhere:** through the Android app, or a web app for iPhone, iPad and other computers. Only devices you allow get in, and nothing is opened on your router.
+- **From anywhere:** through our Android app AIDIter, or a web app for iPhone, iPad and other computers. Only devices you allow get in, and nothing is opened on your router.
 
 ## What You Need
 - Fedora, Debian, Ubuntu or Arch on a 64-bit Intel or AMD computer
@@ -29,7 +29,7 @@ Download the file for your system from the [newest release](https://github.com/F
 
 Open AIDirectio from your menu. It guides you from there.
 
-On Android 11 or newer, install `AIDirectio-….apk` from the same page.
+For Android 11 or newer, there is a companion app, **AIDIter**. It has [releases of its own](https://github.com/Frequency32/AIDirectio/releases?q=AIDIter&expanded=true): install the newest `AIDIter-….apk`.
 
 ## Learn More
 - **[The wiki](https://github.com/Frequency32/AIDirectio/wiki)** explains every screen, step by step, and helps when something doesn't work

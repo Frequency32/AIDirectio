@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import android.content.Context
 import android.os.Build

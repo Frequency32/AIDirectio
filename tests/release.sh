@@ -27,19 +27,25 @@ good "copies them to a stick" say "$twice" "$tools/keys.sh" backup "$work/stick"
 bad "never into the project" say "$twice" "$tools/keys.sh" backup "$work/project/target"
 good "the copy opens" say "$twice" "$tools/keys.sh" check "$work/stick/AIDirectio-Keys"
 bad "another passphrase doesn't open them" say 'not the right one at all\n' "$tools/keys.sh" check
-good "signs" say "$twice" "$tools/sign.sh"
+good "signs both apps" say "$twice" "$tools/sign.sh"
 cp "$work/out.$BASHPID" "$work/said"
 bad "without a warning" grep -i warning "$work/said"
 bad "but not with another passphrase" say 'not the right one at all\n' "$tools/sign.sh"
 printf x >> "$(ls "$work"/project/target/packages/*.deb)"
 bad "nor packages that were changed" say "$twice" "$tools/sign.sh"
+cp -r "$work/project/target/release" "$work/both"
+good "but still signs the Android app alone" say "$twice" "$tools/sign.sh" aiditer
+good "and leaves the other one as it was" diff -r "$work/both/aidirectio" "$work/project/target/release/aidirectio"
+bad "nothing else can be signed" say "$twice" "$tools/sign.sh" everything
 
-out=$work/project/target/release
+out=$work/project/target/release/aidirectio aid=$work/project/target/release/aiditer
 # The one form that the apps read: one packet, version 4, over a file, Ed25519 with SHA-512.
-form() { python3 -I -c 'import sys; b = open(sys.argv[1], "rb").read(); sys.exit(not (b[0] == 0x88 and b[1] == len(b) - 2 and b[2:6] == bytes([4, 0, 22, 10])))' "$out/SHA256SUMS.sig"; }
-good "the apps can read the signature" form
-good "and find their files in the list" sh -c "[ \$(grep -cE '^[0-9a-f]{64}  (AIDirectio-[0-9.]+\.apk|aidirectio-[0-9.]+-1\.x86_64\.rpm|aidirectio_[0-9.]+_amd64\.deb|aidirectio-[0-9.]+-1-x86_64\.pkg\.tar\.zst)\$' $out/SHA256SUMS) = 4 ]"
-mkdir "$work/files"; cp "$out"/* "$tools/linux.asc" "$work/files/"
+form() { python3 -I -c 'import sys; b = open(sys.argv[1], "rb").read(); sys.exit(not (b[0] == 0x88 and b[1] == len(b) - 2 and b[2:6] == bytes([4, 0, 22, 10])))' "$1/SHA256SUMS.sig"; }
+good "the desktop app can read its signature" form "$out"
+good "and the Android app its own" form "$aid"
+good "the Android app has a list of its own" sh -c "[ \$(wc -l < $aid/SHA256SUMS) = 1 ] && grep -qE '^[0-9a-f]{64}  AIDIter-[0-9.]+\.apk\$' $aid/SHA256SUMS && cd $aid && sha256sum -c SHA256SUMS"
+good "and finds its files in the list" sh -c "[ \$(grep -cE '^[0-9a-f]{64}  (aidirectio-[0-9.]+-1\.x86_64\.rpm|aidirectio_[0-9.]+_amd64\.deb|aidirectio-[0-9.]+-1-x86_64\.pkg\.tar\.zst)\$' $out/SHA256SUMS) = 3 ] && ! grep -q apk $out/SHA256SUMS"
+mkdir "$work/files"; cp "$out"/* "$aid"/*.apk "$tools/linux.asc" "$work/files/"
 # The same files, each changed in one place near the end.
 cp -r "$work/files" "$work/changed"
 for one in "$work"/changed/*.{rpm,deb,zst,apk}; do printf '\x5a\xa5' | dd of="$one" bs=1 seek=$(($(stat -c %s "$one") * 9 / 10)) conv=notrunc status=none; done

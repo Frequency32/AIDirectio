@@ -18,7 +18,7 @@ const WORDS = {
   "chat-unreadable": ["This Chat Can't Be Opened", "Its file on your computer is damaged or was changed."],
   "chat-disk": ["Your Computer Couldn't Save That", "Its drive may be full."],
   "no-model": ["No Model Yet", "Add a model on your computer first."],
-  away: ["Your Home Computer Isn't Answering", "Check that Tailscale is connected on this device, and that your computer is switched on."],
+  away: ["Your Home Computer Isn't Answering", "Check that Tailscale is connected on this device, that your computer is switched on, and that AIDirectio is running there."],
   old: ["This Browser Is Too Old", "Update it, then open this page again."],
   failed: ["That Didn't Work", "Try again."],
 };

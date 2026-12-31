@@ -412,8 +412,15 @@ func ask(until context.Context, host, path, body string) (*http.Response, string
 	said := struct{ Problem string }{}
 	if json.NewDecoder(io.LimitReader(reply.Body, 4096)).Decode(&said) != nil || said.Problem == "" {
 		said.Problem = "failed"
-		if reply.StatusCode == http.StatusBadGateway {
+		// The two apps are updated apart from each other. What the gateway doesn't know came later than it did, and a
+		// later gateway may answer 426 where it no longer understands this app.
+		switch reply.StatusCode {
+		case http.StatusBadGateway:
 			said.Problem = "away"
+		case http.StatusNotFound, http.StatusMethodNotAllowed:
+			said.Problem = "old-home"
+		case http.StatusUpgradeRequired:
+			said.Problem = "old-app"
 		}
 	}
 	return nil, said.Problem

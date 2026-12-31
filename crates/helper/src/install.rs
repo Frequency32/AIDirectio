@@ -36,13 +36,13 @@ pub(crate) const UNITS: &str = "etc/systemd/system";
 const FOLDER_UNIT: &str = "etc/systemd/system/aidirectio-ollama.service.d";
 const OLLAMA_USER: &str = "aidirectio-ollama";
 
-const OLLAMA: &str = "aidirectio-ollama.service";
-const BRIDGE: &str = "aidirectio-ollama-bridge.service";
-const SOCKET: &str = "aidirectio-ollama-bridge.socket";
-const GATEWAY: &str = "aidirectio-gateway.service";
-const GATEWAY_SOCKET: &str = "aidirectio-gateway.socket";
+pub(crate) const OLLAMA: &str = "aidirectio-ollama.service";
+pub(crate) const BRIDGE: &str = "aidirectio-ollama-bridge.service";
+pub(crate) const SOCKET: &str = "aidirectio-ollama-bridge.socket";
+pub(crate) const GATEWAY: &str = "aidirectio-gateway.service";
+pub(crate) const GATEWAY_SOCKET: &str = "aidirectio-gateway.socket";
 /// Only there while other devices may connect; see `door.rs`.
-const PHONE_SOCKET: &str = "aidirectio-phone.socket";
+pub(crate) const PHONE_SOCKET: &str = "aidirectio-phone.socket";
 const DEVICES: &str = "var/lib/aidirectio/gateway";
 const UNIT_FILES: [(&str, &str); 5] = [
     (OLLAMA, include_str!("../units/aidirectio-ollama.service")),
@@ -113,7 +113,7 @@ type AsUser = Box<dyn Fn((u32, u32), &str, &[&Path]) -> Result<(), Problem>>;
 pub struct Installer {
     pub(crate) root: PathBuf,
     /// The only user who may use the gateway.
-    owner: u32,
+    pub(crate) owner: u32,
     /// Where this helper and the gateway are now.
     built: PathBuf,
     size: u64,
@@ -335,7 +335,7 @@ impl Installer {
         Ok(())
     }
 
-    fn extras(&self) -> impl Iterator<Item = Extra> {
+    pub(crate) fn extras(&self) -> impl Iterator<Item = Extra> {
         Extra::ALL
             .into_iter()
             .filter(|extra| installed_extra_below(&self.root, *extra).is_some())
@@ -632,20 +632,7 @@ impl Installer {
         (self.run)("restorecon", &labels.iter().map(AsRef::as_ref).collect::<Vec<_>>());
 
         self.must("systemctl", &["daemon-reload"])?;
-        // After some failures in a row, systemd refuses to start a service for a while.
-        (self.run)(
-            "systemctl",
-            &["reset-failed", GATEWAY_SOCKET, GATEWAY, SOCKET, BRIDGE, OLLAMA],
-        );
-        if self.is_open() {
-            // Before the gateway starts, which gets its socket files only then.
-            self.must("systemctl", &["start", PHONE_SOCKET])?;
-        }
-        self.must("systemctl", &["enable", "--now", SOCKET, GATEWAY_SOCKET])?;
-        for (service, socket) in &extras {
-            (self.run)("systemctl", &["reset-failed", socket, service]);
-            self.must("systemctl", &["enable", "--now", socket])?;
-        }
+        self.open_sockets()?;
         let sockets = self.at(SOCKET_FILES);
         match (self.ask)(&sockets.join("gateway.sock"), "/health") {
             Ok(answer) if answer.contains("\"ok\"") => {}

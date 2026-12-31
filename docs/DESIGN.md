@@ -3,7 +3,7 @@
 **Idea: a private residence at night.** The app is a house that only its owner's people enter. So its materials are emerald lacquer, brass fittings, and one lit door: the AI at home. New screens use these parts instead of inventing others.
 
 ## Colours
-Desktop: `app/src/app.css`. Android: `android/app/src/main/kotlin/aidirectio/aid/Theme.kt`. Screens never contain colour values of their own, except the menu and the house mark, which are the same in both looks.
+Desktop: `app/src/app.css`. Android: `android/app/src/main/kotlin/aiditer/aid/Theme.kt`. Screens never contain colour values of their own, except the menu and the marks, which are the same in both looks.
 
 | What | Light | Dark | Used for |
 |---|---|---|---|
@@ -24,16 +24,18 @@ Desktop: `app/src/app.css`. Android: `android/app/src/main/kotlin/aidirectio/aid
 - **Everything else:** Hanken Grotesk on the desktop, the phone's own font on Android. Numbers that change have digits of equal width.
 - Both fonts are bundled, with their licences in `app/public/licenses` and `android/app/src/main/assets/licenses`.
 
-## The icon
-`python3 tools/icon.py` draws the villa in its laurel wreath and writes every file with it. After a change, make the desktop's PNG files too, in `app`:
+## The icons
+AIDirectio's is the villa, where the AI lives. AIDIter's is a gate with a path that winds through it to the light: the way home. Same brass, same laurel, so they belong together; nothing else may look like either.
+
+`python3 tools/icon.py` draws both and writes every file with them. After a change, make the desktop's PNG files too, in `app`:
 
     npx tauri icon public/icon.svg -o /tmp/icons           # icon.png, 128x128.png, 128x128@2x.png
     npx tauri icon src-tauri/icons/small.svg -o /tmp/small  # only 32x32.png, which has no wreath
 
-Android colours the layer `icon_mono` after the wallpaper, if the home screen has themed icons switched on.
+Android colours the layer `icon_mono` after the wallpaper, if the home screen has themed icons switched on. The path and the light are solid there, the gate is paler, so the path stands out in every colour.
 
 ## Shapes and motion
-- **The villa** (`House.svelte`, `House.kt`): domed, classical, with a lit door. On empty screens and the start of the setup. Its light breathes only while an answer is awaited; then it means "your AI is getting ready".
+- **The villa** (`House.svelte`) on the desktop and the website, **the gate** (`Gate.kt`) in AIDIter. On empty screens and the start of the setup. Their light breathes only while an answer is awaited; then it means "your AI is getting ready".
 - Desktop: cards with large round corners, buttons like pills, switches instead of boxes to tick. A new screen comes up part by part (`.arrive`), once, in under a second.
 - Android: Material 3 Expressive. Its shapes, springy motion, loading sign and wavy progress are used as they are; what to do is at the bottom, near the thumb.
 - Nothing moves without end, except while something is awaited. "Less motion" in the system switches all movement off.

@@ -22,8 +22,11 @@ import (
 // New versions of the app. These two questions are the only ones that go over the ordinary internet, to GitHub, which
 // learns the phone's internet address and nothing else. The computer's side of the same is crates/helper/src/release.rs.
 var (
-	// Always leads to the newest release. Set by tests only, like the next one.
-	releases = "https://github.com/Frequency32/AIDirectio/releases/latest/download"
+	// The signed list of the newest version lies in the project itself, because GitHub calls only one release the newest,
+	// and that is the desktop app's. Set by tests only, like the next two.
+	list = "https://raw.githubusercontent.com/Frequency32/AIDirectio/main/release/aiditer"
+	// Each version has a release of its own.
+	releases = "https://github.com/Frequency32/AIDirectio/releases/download"
 	// The public half of the owner's key, the same as in release/linux.asc.
 	owner = "a1e49f026b797cac3900997d5d1650f6d7f5a7c0057d73b3f1ab916faf5f18e6"
 )
@@ -31,7 +34,7 @@ var (
 const biggest = 200 << 20
 
 var (
-	appName  = regexp.MustCompile(`^AIDirectio-([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})\.apk$`)
+	appName  = regexp.MustCompile(`^AIDIter-([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})\.apk$`)
 	appPrint = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	version  = regexp.MustCompile(`^([0-9]{1,5})\.([0-9]{1,5})\.([0-9]{1,5})$`)
 	missing  = errors.New("nothing is published")
@@ -86,7 +89,7 @@ func wordFor(err error) string {
 func fetch(found app, path string, steps Steps) error {
 	until, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	body, all, err := get(until, found.name)
+	body, all, err := get(until, releases+"/aiditer-v"+found.version+"/"+found.name)
 	if err != nil {
 		return err
 	}
@@ -131,7 +134,7 @@ func newest() (app, error) {
 	defer cancel()
 	both := [2][]byte{}
 	for place, name := range []string{"SHA256SUMS", "SHA256SUMS.sig"} {
-		body, _, err := get(soon, name)
+		body, _, err := get(soon, list+"/"+name)
 		if err != nil {
 			return app{}, err
 		}
@@ -148,12 +151,12 @@ func newest() (app, error) {
 	return find(both[0], both[1], key)
 }
 
-func get(until context.Context, name string) (io.ReadCloser, int64, error) {
-	request, err := http.NewRequestWithContext(until, http.MethodGet, releases+"/"+name, nil)
+func get(until context.Context, address string) (io.ReadCloser, int64, error) {
+	request, err := http.NewRequestWithContext(until, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, 0, err
 	}
-	request.Header.Set("user-agent", "AIDirectio")
+	request.Header.Set("user-agent", "AIDIter")
 	client := &http.Client{CheckRedirect: func(next *http.Request, before []*http.Request) error {
 		if len(before) > 5 || next.URL.Scheme != "https" && control == "" {
 			return errors.New("refused")

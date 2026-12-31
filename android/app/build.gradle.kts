@@ -7,16 +7,16 @@ plugins {
 val test = !System.getenv("LINK_CONTROL").isNullOrEmpty()
 
 android {
-    namespace = "aidirectio.aid"
+    namespace = "aiditer.aid"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "aidirectio.aid"
+        applicationId = "aiditer.aid"
         // Android 11: the first whose key store takes a fingerprint or the screen lock for the same key.
         minSdk = 30
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.6.0"
+        versionCode = 8
+        versionName = "0.7.0"
         buildConfigField("boolean", "TEST", "$test")
         // Tailscale is built only for these. Without this, libraries bring parts for others.
         ndk { abiFilters += if (test) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }

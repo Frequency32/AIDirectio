@@ -154,6 +154,7 @@ pub fn update_app(app: AppHandle, work: State<Work>, progress: Channel<Progress>
 
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
+    crate::window::will_restart();
     app.request_restart();
 }
 

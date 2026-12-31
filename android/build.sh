@@ -17,7 +17,7 @@ podman run --rm --security-opt label=disable -e LINK_CONTROL="${LINK_CONTROL:-}"
   go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
   mkdir -p ../app/libs
   version=$(go list -m -f "{{.Version}}" tailscale.com); version=${version#v}
-  other=""; [ -z "$TEST_RELEASES" ] || other="-X aidirectio/link.releases=$TEST_RELEASES -X aidirectio/link.owner=$TEST_KEY"
+  other=""; [ -z "$TEST_RELEASES" ] || other="-X aidirectio/link.list=$TEST_RELEASES -X aidirectio/link.releases=$TEST_RELEASES -X aidirectio/link.owner=$TEST_KEY"
   # Left out: parts of Tailscale that the app never uses.
   gomobile bind -target "'"$targets"'" -androidapi 30 -tags "ts_omit_aws,ts_omit_kube,ts_omit_ssh,ts_omit_taildrop,ts_omit_webclient,ts_omit_systray,ts_omit_tap,ts_omit_completion,ts_omit_bird" \
     -trimpath -ldflags "-s -w -X tailscale.com/version.shortStamp=$version -X tailscale.com/version.longStamp=$version -X aidirectio/link.control=$LINK_CONTROL $other" -o ../app/libs/link.aar .

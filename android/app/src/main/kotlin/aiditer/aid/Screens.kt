@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import android.Manifest
 import android.content.Intent
@@ -84,7 +84,7 @@ fun Screens(brain: Brain, unlock: () -> Unit) {
     ) { step ->
         when (step) {
             Step.Chat -> Chat(brain)
-            Step.Welcome -> Page(null, MaterialShapes.Cookie12Sided, R.string.welcome, R.string.welcome_text) { Main(R.string.get_started, brain::begin) }
+            Step.Welcome -> Page(null, MaterialShapes.Cookie12Sided, R.string.app_name, R.string.welcome_text, under = R.string.made_for) { Main(R.string.get_started, brain::begin) }
             Step.NoLock -> NoLock()
             Step.Locked -> {
                 // Asks at once; the button is for a second try.
@@ -108,11 +108,11 @@ fun Screens(brain: Brain, unlock: () -> Unit) {
 
 /** One thought per screen: a shape, a title, a sentence, and what to do. */
 @Composable
-private fun Page(@DrawableRes icon: Int?, shape: RoundedPolygon, @StringRes title: Int, @StringRes text: Int, calm: Boolean = true, content: @Composable ColumnScope.() -> Unit = {}) {
+private fun Page(@DrawableRes icon: Int?, shape: RoundedPolygon, @StringRes title: Int, @StringRes text: Int, calm: Boolean = true, @StringRes under: Int? = null, content: @Composable ColumnScope.() -> Unit = {}) {
     Frame(content) {
-        Plaque(shape, 168.dp, calm) { color -> if (icon == null) House(104.dp, color) else Icon(painterResource(icon), null, Modifier.size(64.dp), color) }
+        Plaque(shape, 168.dp, calm) { color -> if (icon == null) Gate(104.dp, color) else Icon(painterResource(icon), null, Modifier.size(64.dp), color) }
         Spacer(Modifier.height(36.dp))
-        Words(title, text)
+        Words(title, text, under)
     }
 }
 
@@ -153,8 +153,9 @@ private fun Frame(actions: @Composable ColumnScope.() -> Unit = {}, content: @Co
 }
 
 @Composable
-private fun Words(@StringRes title: Int, @StringRes text: Int) {
+private fun Words(@StringRes title: Int, @StringRes text: Int, @StringRes under: Int? = null) {
     Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized, textAlign = TextAlign.Center)
+    if (under != null) Text(stringResource(under), Modifier.padding(top = 4.dp), MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     Spacer(Modifier.height(16.dp))
     Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     Spacer(Modifier.height(32.dp))
@@ -255,6 +256,8 @@ internal fun words(word: String): Pair<Int, Int> = when (word) {
     "no-newer" -> R.string.no_newer to R.string.no_newer_text
     "update-failed" -> R.string.update_failed to R.string.update_failed_text
     "no-model" -> R.string.no_model to R.string.no_model_text
+    "old-home" -> R.string.old_home to R.string.old_home_text
+    "old-app" -> R.string.old_app to R.string.old_app_text
     "no-tailscale" -> R.string.no_tailscale to R.string.no_tailscale_text
     "away" -> R.string.away to R.string.away_text
     else -> R.string.failed to R.string.failed_text

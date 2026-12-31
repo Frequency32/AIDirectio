@@ -83,5 +83,6 @@ pub mod folder;
 mod gguf;
 pub mod install;
 pub mod release;
+mod rest;
 pub mod runner;
 mod tailscale;

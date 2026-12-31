@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis

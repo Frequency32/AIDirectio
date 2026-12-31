@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 /** A piece of an answer: code, or text in which every second part is bold. The same rules as in crates/gateway/site/app.js. */
 class Piece(val code: Boolean, val parts: List<String>)

@@ -1,4 +1,4 @@
-package aidirectio.aid
+package aiditer.aid
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -175,7 +175,7 @@ internal fun reason(word: String): Int = when (word) {
 
 @Composable
 private fun Empty(saved: Boolean) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-    Plaque(MaterialShapes.Cookie12Sided, 144.dp) { House(88.dp, it) }
+    Plaque(MaterialShapes.Cookie12Sided, 144.dp) { Gate(88.dp, it) }
     Spacer(Modifier.height(24.dp))
     Text(stringResource(R.string.empty), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized, textAlign = TextAlign.Center)
     Spacer(Modifier.height(12.dp))
@@ -222,7 +222,7 @@ private fun bold(parts: List<String>): AnnotatedString = buildAnnotatedString {
 
 @Composable
 private fun Busy(thinking: Boolean) = Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    Plaque(MaterialShapes.Cookie9Sided, 56.dp) { House(36.dp, it, awake = true) }
+    Plaque(MaterialShapes.Cookie9Sided, 56.dp) { Gate(36.dp, it, awake = true) }
     Text(stringResource(if (thinking) R.string.thinking else R.string.getting_ready), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

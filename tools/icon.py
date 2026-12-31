@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Draws AIDirectio's mark and writes it everywhere it is used: python3 tools/icon.py
+"""Draws the marks of AIDirectio and AIDIter and writes them everywhere they are used: python3 tools/icon.py
 
-A classical villa with a lit door. On the icon it stands in a laurel wreath. All shapes are here and nowhere else;
+AIDirectio: a classical villa with a lit door. AIDIter, the Android app: a gate, and a path that winds through it to
+the light. On the icons they stand in a laurel wreath. All shapes are here and nowhere else;
 afterwards make the desktop's PNG files as described in docs/DESIGN.md.
 """
 from math import cos, pi, sin
@@ -74,6 +75,67 @@ SMALL = villa(False)
 SMALL_DOOR = Shape().arch(25, 34, 39, 50)
 
 
+def line(points):
+    """A band along (x, y, half its width), with smooth edges."""
+    left = [(x - w, y) for x, y, w in points]
+    return Shape().poly(*left, *((x + w, y) for x, y, w in reversed(points)))
+
+
+# AIDIter's mark, in the same square: a gate with a path that winds through it to the light.
+def gate(fine):
+    s = Shape()
+    if fine:
+        s = s.poly((32, 1), (55, 8.2), (9, 8.2)).poly((32, 3.3), (46, 7.2), (18, 7.2))  # the gable
+        s = s.rect(6.5, 9.2, 57.5, 11.4).rect(9, 12.4, 55, 14.4)  # the beam
+    else:
+        s = s.rect(6, 5, 58, 11)
+    r, k = 12, 12 * 0.5523
+    top, side = (15.4, 10.6) if fine else (12, 9)
+    # The wall above the opening.
+    s += Shape([("M", [(side, top)]), ("L", [(64 - side, top)]), ("L", [(64 - side, 29)]), ("L", [(44, 29)]), ("C", [(44, 29 - k), (32 + k, 17), (32, 17)]),
+                ("C", [(32 - k, 17), (20, 29 - k), (20, 29)]), ("L", [(side, 29)]), ("Z", [])])
+    if fine:
+        for x in (15.3, 48.7):
+            s = s.circle(x, 21.6, 2.3)  # a round window over each pillar
+    for x in (15, 49):
+        w = 3.6 if fine else 5
+        s = s.rect(x - w - 1.5, 30, x + w + 1.5, 32).poly((x - w, 32), (x + w, 32), (x + w + 0.3, 46.5), (x - w - 0.3, 46.5)).rect(x - w - 1.5, 46.5, x + w + 1.5, 49)
+        for d in (-1.7, 0, 1.7) if fine else ():
+            s = s.rect(x + d - 0.3, 33.4, x + d + 0.3, 45.2)
+    return s
+
+
+def path(fine):
+    points = []
+    for i in range(65):
+        t = i / 64
+        near = t ** 1.75  # things look smaller and closer together further away
+        points.append((32 + (1 + 11.5 * near) * sin(t * 3 * pi) * (1 - 0.35 * t), 36.5 + 28.5 * near, (0.7 if fine else 1.3) + (8.3 if fine else 9) * near))
+    s = line(points)
+    if fine:  # a kerb on both sides; the thin gaps are holes
+        for way in (1, -1):
+            s += line([(x + way * w * 0.74, y, w * 0.06) for x, y, w in points[22:]])
+    return s
+
+
+def light(fine):
+    """The sun on the horizon, at the end of the path."""
+    s = Shape()
+    r = 4.2 if fine else 5.5
+    k = r * 0.5523
+    s += Shape([("M", [(32 - r, 35.5)]), ("C", [(32 - r, 35.5 - k), (32 - k, 35.5 - r), (32, 35.5 - r)]), ("C", [(32 + k, 35.5 - r), (32 + r, 35.5 - k), (32 + r, 35.5)]), ("Z", [])])
+    for i in range(7) if fine else ():
+        a = pi * (i + 0.5) / 7
+        ux, uy = cos(a), -sin(a)
+        far = 9.6 if i % 2 else 8
+        s = s.poly((32 + 5.6 * ux - 0.5 * uy, 35.5 + 5.6 * uy + 0.5 * ux), (32 + far * ux, 35.5 + far * uy), (32 + 5.6 * ux + 0.5 * uy, 35.5 + 5.6 * uy - 0.5 * ux))
+    return s
+
+
+GATE, PATH, LIGHT = gate(True), path(True), light(True)
+SMALL_GATE, SMALL_PATH, SMALL_LIGHT = gate(False), path(False), light(False)
+
+
 def wreath(radius, leaf, pairs=10):
     """Two laurel branches around (0, 0), open at the top. Each leaf has a bright and a shaded half."""
     bright, shade = Shape(), Shape()
@@ -105,6 +167,16 @@ BRASS = ((0, "#fbf0cf"), (0.45, "#d8b873"), (1, "#98742f"))
 STOPS = "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in BRASS)
 
 
+def picture():
+    """AIDIter's icon for a page, such as the wiki."""
+    k = 3.95
+    x, y = 256 - 32 * k, 256 - 31.5 * k
+    walls, way, shine = (s.at(k, x, y) for s in (GATE, PATH, LIGHT))
+    text = svg(False)
+    return (text[: text.index("<circle")] + f'<circle cx="256" cy="{n(y + 35 * k)}" r="{n(17 * k)}" fill="url(#c)"/><path d="{walls}" fill="url(#b)" fill-rule="evenodd"/>'
+            f'<path d="{way}{shine}" fill="#ffe6ae" fill-rule="evenodd"/></svg>\n')
+
+
 def svg(small):
     """The desktop's icon, 512 wide. The small one leaves out what 32 pixels can't show."""
     house, door = (SMALL, SMALL_DOOR) if small else (VILLA, DOOR)
@@ -130,19 +202,20 @@ NOTE = "<!-- Written by tools/icon.py. -->\n"
 
 def android():
     """Launchers cut the 108 wide picture to a shape. Only the circle in the middle, 66 wide, is always seen."""
-    k = 0.61
-    x, y = 54 - 32 * k, 54 - 29.5 * k - 1.1
-    house, door = VILLA.at(k, x, y), DOOR.at(k, x, y)
+    k = 0.6
+    x, y = 54 - 32 * k, 54 - 32.5 * k
+    way, shine = (s.at(k, x, y) for s in (PATH, LIGHT))
+    walls = GATE.at(k, x, y)
     bright, shade = (s.at(1, 54, 54) for s in wreath(27, 8.4))
     items = "".join(f'<item android:offset="{o}" android:color="{c}" />' for o, c in BRASS)
     brass = f'<aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="34" android:startY="29" android:endX="73" android:endY="80">{items}</gradient></aapt:attr>'
-    glow = f'<gradient android:type="radial" android:centerX="54" android:centerY="{n(y + 43 * k)}" android:gradientRadius="{n(19 * k)}" android:startColor="#bfffd98a" android:endColor="#00ffd98a" />'
-    halo = Shape().circle(54, y + 43 * k, 19 * k)
+    glow = f'<gradient android:type="radial" android:centerX="54" android:centerY="{n(y + 35 * k)}" android:gradientRadius="{n(17 * k)}" android:startColor="#bfffd98a" android:endColor="#00ffd98a" />'
+    halo = Shape().circle(54, y + 35 * k, 17 * k)
     front = (
         f'<vector {NS} xmlns:aapt="http://schemas.android.com/aapt" {SIZE}>\n'
         f'    <path android:pathData="{bright}">{brass}</path>\n    <path android:fillColor="#8f6d2c" android:pathData="{shade}" />\n'
         f'    <path android:pathData="{halo}"><aapt:attr name="android:fillColor">{glow}</aapt:attr></path>\n'
-        f'    <path android:fillType="evenOdd" android:pathData="{house}">{brass}</path>\n    <path android:fillColor="#ffe6ae" android:pathData="{door}" />\n</vector>\n')
+        f'    <path android:fillType="evenOdd" android:pathData="{walls}">{brass}</path>\n    <path android:fillColor="#ffe6ae" android:fillType="evenOdd" android:pathData="{way}{shine}" />\n</vector>\n')
     back = (
         f'<vector {NS} xmlns:aapt="http://schemas.android.com/aapt" {SIZE}>\n    <path android:pathData="M0,0h108v108h-108z"><aapt:attr name="android:fillColor">'
         '<gradient android:type="radial" android:centerX="54" android:centerY="42" android:gradientRadius="62"><item android:offset="0" android:color="#23604b" /><item android:offset="0.6" android:color="#0f3227" /><item android:offset="1" android:color="#071712" /></gradient>'
@@ -150,7 +223,7 @@ def android():
     # One colour, which Android takes from the wallpaper. Paler parts are see-through, so it keeps some depth.
     mono = (
         f'<vector {NS} {SIZE}>\n    <path android:fillColor="#fff" android:pathData="{bright}" />\n    <path android:fillColor="#fff" android:fillAlpha="0.6" android:pathData="{shade}" />\n'
-        f'    <path android:fillColor="#fff" android:fillType="evenOdd" android:pathData="{house}" />\n    <path android:fillColor="#fff" android:fillAlpha="0.6" android:pathData="{door}" />\n</vector>\n')
+        f'    <path android:fillColor="#fff" android:fillAlpha="0.7" android:fillType="evenOdd" android:pathData="{walls}" />\n    <path android:fillColor="#fff" android:fillType="evenOdd" android:pathData="{way}{shine}" />\n</vector>\n')
     for name, text in (("back", back), ("front", front), ("mono", mono)):
         (RES / f"drawable/icon_{name}.xml").write_text(NOTE + text)
 
@@ -173,9 +246,11 @@ def main():
     (ROOT / "app/public/icon.svg").write_text(svg(False))
     (ROOT / "app/src-tauri/icons/small.svg").write_text(svg(True))
     (ROOT / "app/src/lib/villa.ts").write_text(f'// Written by tools/icon.py.\nexport const VILLA = "{VILLA}";\nexport const DOOR = "{DOOR}";\n// For small sizes.\nexport const SMALL = "{SMALL}";\nexport const SMALL_DOOR = "{SMALL_DOOR}";\n')
-    code = ROOT / "android/app/src/main/kotlin/aidirectio/aid/Villa.kt"
+    code = ROOT / "android/app/src/main/kotlin/aiditer/aid/Marks.kt"
     code.parent.mkdir(parents=True, exist_ok=True)
-    code.write_text(f'package aidirectio.aid\n\n// Written by tools/icon.py.\ninternal const val VILLA = "{VILLA}"\ninternal const val DOOR = "{DOOR}"\n// For small sizes.\ninternal const val SMALL = "{SMALL}"\ninternal const val SMALL_DOOR = "{SMALL_DOOR}"\n')
+    names = {"GATE": GATE, "PATH": PATH, "LIGHT": LIGHT, "SMALL_GATE": SMALL_GATE, "SMALL_PATH": SMALL_PATH, "SMALL_LIGHT": SMALL_LIGHT}
+    code.write_text("package aiditer.aid\n\n// Written by tools/icon.py. The small ones leave out what can't be seen.\n" + "".join(f'internal const val {name} = "{shape}"\n' for name, shape in names.items()))
+    (ROOT / "android/icon.svg").write_text(picture())
     android()
 
 

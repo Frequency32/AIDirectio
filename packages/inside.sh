@@ -22,7 +22,7 @@ done
 export TREE=/tmp/tree
 put() { install -D -m "$1" "$2" "$TREE/$3"; }
 put 755 /target/release/aidirectio usr/bin/aidirectio
-for one in helper gateway; do put 755 /target/release/aidirectio-$one usr/libexec/aidirectio/aidirectio-$one; done
+for one in helper switch gateway; do put 755 /target/release/aidirectio-$one usr/libexec/aidirectio/aidirectio-$one; done
 put 644 packages/aidirectio.desktop usr/share/applications/aidirectio.desktop
 put 644 packages/io.github.frequency32.aidirectio.policy usr/share/polkit-1/actions/io.github.frequency32.aidirectio.policy
 icons=app/src-tauri/icons

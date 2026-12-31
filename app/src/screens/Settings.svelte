@@ -2,7 +2,7 @@
   import { session } from "../lib/chat.svelte";
   import Notice from "../lib/Notice.svelte";
   import { look as kept, useLook, type Look } from "../lib/look";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { real } from "../lib/computer";
   import { explainProblem } from "../lib/ollama";
   import { invoke } from "@tauri-apps/api/core";
@@ -11,11 +11,57 @@
   let look = $state<Look>(kept());
   let word = $state("");
   let asking = $state(false);
-  let deleted = $state(false);
+  let deleting = $state<"" | "deleting" | "deleted">("");
+  let stuck = $state<[string, string] | undefined>();
+  let early = $state(false);
+  let after = $state<"stay" | "exit">("stay");
+  let icon = $state(true);
+  let field = $state<HTMLInputElement>();
+  let refused = $state<[string, string] | undefined>();
   let chats = $state<"" | "asking" | "deleting" | "deleted">("");
   let problem = $state<[string, string] | undefined>();
   let looks = $state(true);
-  onMount(async () => { if (real) looks = await invoke<boolean>("looks_for_updates").catch(() => true); });
+  onMount(async () => {
+    if (!real) return;
+    looks = await invoke<boolean>("looks_for_updates").catch(() => true);
+    early = await invoke<boolean>("starts_at_login").catch(() => false);
+    const closing = await invoke<{ exits: boolean; icon: boolean }>("after_closing").catch(() => ({ exits: false, icon: true }));
+    after = closing.exits ? "exit" : "stay";
+    icon = closing.icon;
+  });
+  async function changeStart() {
+    refused = undefined;
+    if (real) await invoke("start_at_login", { yes: early }).catch(() => {
+      early = !early;
+      refused = unsaved;
+    });
+  }
+  const unsaved: [string, string] = ["That Couldn't Be Saved", "Your disk may be full or not writable. Free some space, then try again."];
+  async function changeClosing() {
+    refused = undefined;
+    if (real) await invoke("exit_after_closing", { yes: after === "exit" }).catch(() => {
+      after = after === "exit" ? "stay" : "exit";
+      refused = unsaved;
+    });
+  }
+  async function deleteEverything() {
+    deleting = "deleting";
+    stuck = undefined;
+    try {
+      if (real) await invoke("delete_everything");
+      deleting = "deleted";
+      if (!real) return;
+      // What the page itself keeps, such as the look.
+      try { localStorage.clear(); } catch { /* Then there is nothing. */ }
+      await invoke("restart_app");
+    } catch (error) {
+      // What needs the password comes first.
+      stuck = error === "no-password" ? ["Your Password Is Needed", "The password window was closed, or the password wasn't accepted. Nothing was deleted."] : explainProblem(error);
+      deleting = "";
+      await tick();
+      if (field) ready(field);
+    }
+  }
   async function change() {
     if (!real) return;
     await invoke("look_for_updates", { yes: looks }).catch(() => { looks = !looks; });
@@ -32,6 +78,11 @@
       chats = "";
     }
   }
+  // The question may be below the edge of the window.
+  function ready(field: HTMLElement) {
+    field.focus({ preventScroll: true });
+    field.closest("section")?.scrollIntoView?.({ block: "end" });
+  }
   $effect(() => useLook(look));
 </script>
 
@@ -47,7 +98,15 @@
   </section>
   <section class="card stack">
     <h2>Running</h2>
-    <label class="row"><input type="checkbox" checked /> Start AIDirectio when I log in</label>
+    <label class="row"><input type="checkbox" bind:checked={early} onchange={changeStart} /> Start AIDirectio when I log in</label>
+    <p class="small soft">{icon ? "Only its icon is then in the task bar" : "Its window then waits in the task bar"}, and your devices can see saved chats without you opening it.</p>
+    {#if refused}<Notice tone="look" title={refused[0]} text={refused[1]} />{/if}
+    <fieldset class="stack tight">
+      <legend>When I Close the Window</legend>
+      <label class="choice"><input type="radio" name="after" value="stay" bind:group={after} onchange={changeClosing} /><span><b>Minimize to Task Bar</b><span class="small soft">AIDirectio goes on, and your devices can use it. {icon ? "Click its icon in the task bar to open the window again." : "Your desktop doesn't show icons of running programs, so the window is minimized instead."}</span></span></label>
+      <label class="choice"><input type="radio" name="after" value="exit" bind:group={after} onchange={changeClosing} /><span><b>Exit the Program</b><span class="small soft">The engines and all services stop. Your devices can't chat until you open AIDirectio again, even after a restart. Tailscale goes on.</span></span></label>
+    </fieldset>
+    <div><button class="button" onclick={() => { if (real) void invoke("exit_program"); }}>Exit the Program</button></div>
     <label class="row"><input type="checkbox" bind:checked={looks} onchange={change} /> Tell me about new versions of AIDirectio</label>
     <p class="small soft">Once a day, AIDirectio asks GitHub for its newest version. GitHub sees this computer's internet address, as every website does, and nothing about you or your chats. New versions of the engines come with it.</p>
   </section>
@@ -66,14 +125,16 @@
   </section>
   <section class="card stack">
     <h2>Delete Everything</h2>
-    {#if deleted}
-      <p>In the real app, your chats, models, device access and settings would now be gone.</p>
+    {#if stuck}<Notice tone="look" title={stuck[0]} text={stuck[1]} />{/if}
+    {#if deleting === "deleted"}
+      <p>{real ? "Everything is deleted. AIDirectio starts anew." : "In the real app, your chats, models, device access and settings would now be gone."}</p>
     {:else if asking}
-      <p>This deletes all chats, models, device access and settings from this computer. It can't be undone.</p>
-      <label class="stack tight">Type DELETE to confirm <input class="field" bind:value={word} autocomplete="off" /></label>
-      <div class="row"><button class="button" onclick={() => { asking = false; word = ""; }}>Cancel</button><button class="button risky" disabled={word !== "DELETE"} onclick={() => (deleted = true)}>Delete Everything</button></div>
+      <p>This deletes all chats and their key, the engines, all models, device access and settings from this computer. It can't be undone. Your system asks for your password.</p>
+      <p class="small soft">Tailscale stays, and you can remove it under Away from Home. AIDirectio itself stays too, and starts anew afterwards.</p>
+      <label class="stack tight">Type DELETE to confirm <input class="field" bind:value={word} bind:this={field} {@attach ready} disabled={!!deleting} autocomplete="off" /></label>
+      <div class="row"><button class="button" disabled={!!deleting} onclick={() => { asking = false; word = ""; stuck = undefined; }}>Cancel</button><button class="button risky" disabled={word !== "DELETE" || !!deleting} onclick={deleteEverything}>{deleting ? "Deleting…" : "Delete Everything"}</button></div>
     {:else}
-      <p>Remove all chats, models, device access and settings from this computer.</p>
+      <p>Remove all chats, engines, models, device access and settings from this computer.</p>
       <div><button class="button risky" onclick={() => (asking = true)}>Delete Everything…</button></div>
     {/if}
   </section>
@@ -82,6 +143,13 @@
 <style>
   .wide { max-width: 48rem; }
   .card > label.row { min-height: 2.75rem; flex-wrap: nowrap; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0 0 0.5rem; font-weight: 600; }
+  .choice { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.875rem 1rem; border: 1px solid var(--line); border-radius: 1.125rem; background: var(--raised); cursor: pointer; }
+  .choice:hover { border-color: var(--edge); }
+  .choice:has(:checked) { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+  .choice input { flex: none; margin-top: 0.125rem; }
+  .choice b { display: block; font-weight: 600; }
   .looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
   .look-card { display: grid; gap: 0.75rem; padding: 0.625rem 0.625rem 0.875rem; border: 1px solid var(--line); border-radius: 1.125rem; background: var(--raised); cursor: pointer; }
   .look-card:hover { border-color: var(--edge); }

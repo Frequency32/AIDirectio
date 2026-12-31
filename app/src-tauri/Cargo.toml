@@ -28,3 +28,8 @@ serde_json = "1"
 tauri = { version = "2.13", features = [] }
 # The system's own window for choosing a file or folder. Used from Rust only; the page has no permission for it.
 tauri-plugin-dialog = "2.9"
+# Brings the window to the front. Tauri needs the same version.
+gtk = "0.19"
+# The icon in the task bar. Speaks to the desktop with the zbus we already have; Tauri's own needs one more library on
+# the system and can't tell a click from a wish for the menu.
+ksni = { version = "0.4.0", default-features = false, features = ["blocking", "tokio"] }

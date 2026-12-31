@@ -46,7 +46,7 @@
 {#if nav.now.screen !== "options"}
 <p class="preview">
   {#if real}
-    <span><strong>Early version.</strong> Two things in Settings do nothing yet: Start AIDirectio When I Log In, and Delete Everything. Everything else is real.</span>
+    <span><strong>Early version.</strong> Nobody from outside has reviewed its security yet.</span>
   {:else}
     <span><strong>Design preview.</strong> Everything here is sample data. Nothing is installed or changed.</span>
   {/if}

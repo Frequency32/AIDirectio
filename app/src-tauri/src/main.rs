@@ -1,4 +1,5 @@
 mod chat;
+mod closing;
 mod connection;
 mod dashboard;
 mod devices;
@@ -8,12 +9,15 @@ mod news;
 mod ollama;
 mod options;
 mod security;
+mod settings;
 mod tailscale;
+mod window;
 
 use std::process::{Command, Stdio};
 
 use aidirectio_hardware::{Guide, Report};
 use tauri::Manager;
+use window::Start;
 
 /// Looks at the computer. It only reads. `async` keeps the window responsive meanwhile.
 #[tauri::command(async)]
@@ -39,24 +43,45 @@ fn browse(page: &str) -> bool {
 }
 
 fn main() {
+    let (start, waits) = window::start();
+    if matches!(start, Start::Again) {
+        return;
+    }
+    closing::wake();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(ollama::Work::default())
         .manage(models::Seen::default())
         .manage(chat::Talk::default())
+        .manage(closing::Closing::default())
         .manage(std::sync::Mutex::new(aidirectio_hardware::live::Meter::default()))
-        .setup(|app| {
-            // The user may have chosen another engine with an earlier version. If the gateway isn't there, nobody asks it.
+        .setup(move |app| {
             let app = app.handle().clone();
+            if !waits && let Some(window) = app.get_webview_window("main") {
+                window.show()?;
+            }
+            closing::begin(&app, waits);
+            if let Start::First(first) = start {
+                first.listen(app.clone());
+            }
             std::thread::spawn(move || {
+                // The user may have chosen another engine with an earlier version. Without a gateway, nobody asks it.
                 let _ = devices::tell_way(&app);
                 chat::sit_at_desk(&app);
             });
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
-                options::close_all(window.app_handle());
+            if window.label() != "main" {
+                return;
+            }
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    closing::closed(window.app_handle());
+                }
+                tauri::WindowEvent::Destroyed => options::close_all(window.app_handle()),
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -121,6 +146,12 @@ fn main() {
             dashboard::dashboard,
             dashboard::unload_models,
             security::closed_off,
+            settings::starts_at_login,
+            settings::start_at_login,
+            settings::delete_everything,
+            closing::after_closing,
+            closing::exit_after_closing,
+            closing::exit_program,
             news::news,
             news::looks_for_updates,
             news::look_for_updates,
