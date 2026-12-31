@@ -4,6 +4,7 @@ mod connection;
 mod dashboard;
 mod devices;
 mod engines;
+mod log;
 mod models;
 mod news;
 mod ollama;
@@ -54,9 +55,11 @@ fn main() {
         .manage(models::Seen::default())
         .manage(chat::Talk::default())
         .manage(closing::Closing::default())
+        .manage(log::Shown::default())
         .manage(std::sync::Mutex::new(aidirectio_hardware::live::Meter::default()))
         .setup(move |app| {
             let app = app.handle().clone();
+            log::begin(&app);
             if !waits && let Some(window) = app.get_webview_window("main") {
                 window.show()?;
             }
@@ -152,7 +155,12 @@ fn main() {
             closing::after_closing,
             closing::exit_after_closing,
             closing::exit_program,
+            log::read_log,
+            log::copy_log,
+            log::save_log,
+            log::note_problem,
             news::news,
+            news::app_version,
             news::looks_for_updates,
             news::look_for_updates,
             news::update_app,

@@ -52,12 +52,55 @@ class Home(context: Context) {
     val host get() = kept.getString("host", "") ?: ""
     private val id get() = kept.getString("id", "") ?: ""
     val paired get() = id.isNotEmpty()
+    /** Which of the two places holds the pair of keys that is in use. The other one is only for replacing them. */
+    private val slot get() = kept.getString("slot", "") ?: ""
+    private val other get() = if (slot.isEmpty()) "2" else ""
+    /** Whether the keys work without an unlock, because the user wants it that way. */
+    val open get() = isOpen(slot)
+    private fun isOpen(slot: String) = kept.getBoolean("open$slot", false)
 
     /** Forgets the computer and the keys for it. */
     fun forget() {
         Link.leave()
         kept.edit().clear().commit()
-        for (key in listOf(FIRST, SECOND)) runCatching { store.deleteEntry(key) }
+        for (slot in listOf("", "2")) delete(slot)
+    }
+
+    private fun delete(slot: String) {
+        for (key in listOf(FIRST, SECOND)) runCatching { store.deleteEntry(key + slot) }
+    }
+
+    /** Android can't change later whether a key needs an unlock. So both are replaced, and the computer is told. */
+    suspend fun changeKeys(open: Boolean) = withContext(Dispatchers.IO) {
+        // Also finds out which pair is good, if an earlier change broke off.
+        signIn()
+        val old = slot
+        val new = other
+        delete(new)
+        val key = to64(newKey(new, open))
+        val second = store.getKey(SECOND + old, null) as? SecretKey ?: throw Problem("not-paired")
+        try {
+            keep(new, open, mac(second, "aidirectio device\n$key"))
+            kept.edit().putBoolean("open$new", open).commit()
+            send(host, "/api/keys", JSONObject().put("key", key).put("old", proof(old) { "aidirectio keys\n$it\n$key" }))
+            if (BuildConfig.TEST && loses) throw Problem("away")
+        } catch (_: UserNotAuthenticatedException) {
+            delete(new)
+            throw Problem("locked")
+        } catch (problem: Problem) {
+            // Without an answer, nobody knows which pair is good now. The next time to sign in tells.
+            if (problem.word !in UNSURE) delete(new)
+            // It has just signed in, so this is no reason to forget the computer.
+            throw if (problem.word == "not-paired") Problem("failed") else problem
+        }
+        use(new)
+    }
+
+    /** From now on this pair is the good one. */
+    private fun use(new: String) {
+        val old = if (new.isEmpty()) "2" else ""
+        kept.edit().putString("slot", new).remove("open$old").commit()
+        delete(old)
     }
 
     /** Asks to be added, and shows the number that the owner has to compare. */
@@ -65,14 +108,14 @@ class Home(context: Context) {
         val host = Link.home(code)
         if (host.isEmpty()) throw Problem("other-code")
         val secret = SecretKeySpec(from64(code.substringAfter("#p=")), HMAC)
-        val key = to64(newKey())
+        val key = to64(newKey("", false))
         val name = Build.MODEL.filterNot(Char::isISOControl).trim().take(20).ifEmpty { "Android Phone" }
         val asking = JSONObject().put("key", key).put("name", name).put("proof", to64(mac(secret, "aidirectio pair\n$key\n$name")))
         val digits = (ByteBuffer.wrap(mac(secret, "aidirectio number\n$key\n$name")).int.toLong() and 0xffffffffL) % 1_000_000
         while (true) {
             val answer = JSONObject(send(host, "/api/pair", asking))
             if (answer.has("device")) {
-                keep(mac(secret, "aidirectio device\n$key"))
+                keep("", false, mac(secret, "aidirectio device\n$key"))
                 kept.edit().putString("host", host).putString("id", answer.getString("device")).commit()
                 break
             }
@@ -139,15 +182,31 @@ class Home(context: Context) {
         ask()
     }
 
-    private fun signIn() = try {
+    /** Signs a fresh question from the computer with both keys. */
+    private fun proof(slot: String, text: (String) -> String): JSONObject {
         val challenge = JSONObject(send(host, "/api/challenge", JSONObject())).getString("challenge")
-        val text = "aidirectio session\n$challenge"
-        val key = store.getKey(FIRST, null) as? PrivateKey ?: throw Problem("not-paired")
-        val second = store.getKey(SECOND, null) as? SecretKey ?: throw Problem("not-paired")
-        val signature = Signature.getInstance("SHA256withECDSA").run { initSign(key); update(text.toByteArray()); sign() }
-        val answer = JSONObject().put("device", id).put("challenge", challenge)
-            .put("signature", to64(plain(signature))).put("proof", to64(mac(second, text)))
-        send(host, "/api/session", answer)
+        val key = store.getKey(FIRST + slot, null) as? PrivateKey ?: throw Problem("not-paired")
+        val second = store.getKey(SECOND + slot, null) as? SecretKey ?: throw Problem("not-paired")
+        val signature = Signature.getInstance("SHA256withECDSA").run { initSign(key); update(text(challenge).toByteArray()); sign() }
+        return JSONObject().put("device", id).put("challenge", challenge)
+            .put("signature", to64(plain(signature))).put("proof", to64(mac(second, text(challenge))))
+    }
+
+    private fun signInWith(slot: String) {
+        send(host, "/api/session", proof(slot) { "aidirectio session\n$it" })
+    }
+
+    private fun signIn() = try {
+        val unsure = store.containsAlias(SECOND + other)
+        try {
+            signInWith(slot)
+            if (unsure) use(slot)
+        } catch (problem: Problem) {
+            // The computer took the new keys, but its answer got lost.
+            if (problem.word != "not-paired" || !unsure) throw problem
+            signInWith(other)
+            use(other)
+        }
         Unit
     } catch (_: UserNotAuthenticatedException) {
         throw Problem("locked")
@@ -162,12 +221,12 @@ class Home(context: Context) {
         return answer.getString("text")
     }
 
-    /** A new key pair in the phone's secure hardware. It never leaves it, and works only shortly after an unlock. */
-    private fun newKey(): ByteArray {
+    /** A new key pair in the phone's secure hardware. It never leaves it, and works only shortly after an unlock, unless `open`. */
+    private fun newKey(slot: String, open: Boolean): ByteArray {
         fun make(strongest: Boolean): ECPublicKey {
-            val about = KeyGenParameterSpec.Builder(FIRST, PURPOSE_SIGN).setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                .setDigests(DIGEST_SHA256).setUserAuthenticationRequired(true).setUserAuthenticationParameters(UNLOCKED, WAYS)
-                .setIsStrongBoxBacked(strongest).build()
+            val about = KeyGenParameterSpec.Builder(FIRST + slot, PURPOSE_SIGN).setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                .setDigests(DIGEST_SHA256).setIsStrongBoxBacked(strongest)
+                .apply { if (!open) setUserAuthenticationRequired(true).setUserAuthenticationParameters(UNLOCKED, WAYS) }.build()
             return KeyPairGenerator.getInstance("EC", "AndroidKeyStore").run { initialize(about); generateKeyPair().public as ECPublicKey }
         }
         val key = try { make(true) } catch (_: StrongBoxUnavailableException) { make(false) }
@@ -175,19 +234,24 @@ class Home(context: Context) {
     }
 
     /** The second key came from the QR code. A quantum computer can't forge what it proves. */
-    private fun keep(second: ByteArray) {
-        val about = KeyProtection.Builder(PURPOSE_SIGN).setDigests(DIGEST_SHA256).setUserAuthenticationRequired(true).setUserAuthenticationParameters(UNLOCKED, WAYS).build()
-        store.setEntry(SECOND, KeyStore.SecretKeyEntry(SecretKeySpec(second, HMAC)), about)
+    private fun keep(slot: String, open: Boolean, second: ByteArray) {
+        val about = KeyProtection.Builder(PURPOSE_SIGN).setDigests(DIGEST_SHA256)
+            .apply { if (!open) setUserAuthenticationRequired(true).setUserAuthenticationParameters(UNLOCKED, WAYS) }.build()
+        store.setEntry(SECOND + slot, KeyStore.SecretKeyEntry(SecretKeySpec(second, HMAC)), about)
         second.fill(0)
     }
 
-    private companion object {
-        const val FIRST = "device"
-        const val SECOND = "second"
-        const val HMAC = "HmacSHA256"
+    companion object {
+        /** With these, a wish may have arrived at home, but its answer didn't come back. */
+        val UNSURE = setOf("away", "failed")
+        /** For tests: the answer about new keys gets lost on the way. */
+        var loses = false
+        private const val FIRST = "device"
+        private const val SECOND = "second"
+        private const val HMAC = "HmacSHA256"
         /** For so many seconds after an unlock the keys can be used. The first way to a sleeping computer takes a while. */
-        const val UNLOCKED = 120
-        const val WAYS = AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL
+        private const val UNLOCKED = 120
+        private const val WAYS = AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL
     }
 }
 

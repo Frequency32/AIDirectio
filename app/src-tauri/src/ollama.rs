@@ -18,6 +18,8 @@ use aidirectio_helper::{
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 
+use crate::log::note;
+
 #[derive(Default)]
 pub struct Work {
     busy: AtomicBool,
@@ -201,6 +203,23 @@ pub fn help_with(arguments: &[&str], files: Vec<File>, tell: impl FnMut(String))
 }
 
 fn run(
+    program: &str,
+    arguments: &[&str],
+    input: Stdio,
+    started: impl FnOnce(Option<ChildStdin>),
+    tell: impl FnMut(String),
+) -> Result<(), &'static str> {
+    let result = run_quietly(program, arguments, input, started, tell);
+    // Only the action, because the next word may be a path.
+    let action = arguments.first().unwrap_or(&"");
+    match result {
+        Ok(()) => note(&format!("{program} {action}: done")),
+        Err(word) => note(&format!("{program} {action} failed: {word}")),
+    }
+    result
+}
+
+fn run_quietly(
     program: &str,
     arguments: &[&str],
     input: Stdio,

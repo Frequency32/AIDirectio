@@ -41,6 +41,30 @@ class News(private val context: Context, private val scope: CoroutineScope) {
     var trouble by mutableStateOf("")
         private set
 
+    /** What came of asking by hand: "asking", "current", "offline", or nothing. */
+    var asked by mutableStateOf("")
+        private set
+
+    fun quiet() {
+        if (asked != "asking") asked = ""
+    }
+
+    /** Asks now, also if the daily look is switched off, because the user wants to know. */
+    fun check() {
+        if (asking || progress != null) return
+        asking = true
+        asked = "asking"
+        trouble = ""
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) { JSONObject(Link.newest(own)) }
+            asking = false
+            if (answer.getString("problem").isNotEmpty()) { asked = "offline"; return@launch }
+            version = answer.getString("version")
+            asked = if (version.isEmpty()) "current" else ""
+            small.edit().putLong("next", System.currentTimeMillis() + DAY).putString("version", version).apply()
+        }
+    }
+
     fun use(yes: Boolean) {
         on = yes
         if (!yes) version = ""

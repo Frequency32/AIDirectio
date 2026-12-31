@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 import link.Link
 import org.json.JSONObject
 
-enum class Step { NoLock, Locked, Welcome, Starting, SignIn, Approval, Nearby, Scan, Number, Opening, Trouble, Chat }
+enum class Step { NoLock, Locked, Welcome, Starting, SignIn, Approval, Nearby, Scan, Number, Opening, Trouble, Chat, Settings, Device }
 
 /** What was measured about the way home. */
 class Way(val tunnelSafe: Boolean, val pageSafe: Boolean, val direct: Boolean)
@@ -39,8 +39,20 @@ class Brain(application: Application) : AndroidViewModel(application) {
     private val turns = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
     private var secure by mutableStateOf(true)
-    private var locked by mutableStateOf(home.paired)
-    private var paired by mutableStateOf(home.paired)
+    /** Whether the app asks who is there. Its keys then work only after an unlock. */
+    var verify by mutableStateOf(!home.open)
+        private set
+    /** The keys are being replaced. */
+    var changing by mutableStateOf(false)
+        private set
+    /** What went wrong with that. */
+    var unchanged by mutableStateOf("")
+        private set
+    private var locked by mutableStateOf(home.paired && !home.open)
+    var paired by mutableStateOf(home.paired)
+        private set
+    /** A page over the chats, or null. */
+    private var place by mutableStateOf<Step?>(null)
     private var welcomed by mutableStateOf(small.getBoolean("welcomed", false))
     private var nearby by mutableStateOf(small.getBoolean("nearby", false))
     private var stage by mutableStateOf("starting")
@@ -52,6 +64,15 @@ class Brain(application: Application) : AndroidViewModel(application) {
 
     /** Material You: colours from the wallpaper instead of AIDirectio's own. */
     var wallpaper by mutableStateOf(small.getBoolean("wallpaper", false))
+        private set
+    /** "light", "dark", or nothing for the same as the phone. */
+    var theme by mutableStateOf(small.getString("theme", "").orEmpty())
+        private set
+    /** Pictures of the app are allowed. */
+    var pictures by mutableStateOf(small.getBoolean("pictures", false))
+        private set
+    /** After so many seconds elsewhere, the app asks again who is there. */
+    var rest by mutableStateOf(small.getInt("rest", 60).takeIf { it in RESTS } ?: 60)
         private set
     var page by mutableStateOf("")
         private set
@@ -106,12 +127,12 @@ class Brain(application: Application) : AndroidViewModel(application) {
             !paired && !welcomed -> Step.Welcome
             stage == "sign-in" -> if (page.isEmpty()) Step.Starting else Step.SignIn
             stage == "approval" -> Step.Approval
-            trouble.isNotEmpty() -> Step.Trouble
+            trouble.isNotEmpty() -> place ?: Step.Trouble
             stage != "connected" -> Step.Starting
             !nearby -> Step.Nearby
             !paired -> if (number.isEmpty()) Step.Scan else Step.Number
             !opened -> Step.Opening
-            else -> Step.Chat
+            else -> place ?: Step.Chat
         }
 
     private val network = object : ConnectivityManager.NetworkCallback() {
@@ -133,7 +154,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
     /** Runs while the app is on the screen. */
     suspend fun watch() {
         secure = getApplication<Application>().getSystemService(KeyguardManager::class.java).isDeviceSecure
-        if (paired && left != 0L && SystemClock.elapsedRealtime() - left > REST) lock()
+        if (paired && verify && left != 0L && SystemClock.elapsedRealtime() - left > rest * 1000L) lock()
+        left = 0
         while (true) {
             if (step != Step.NoLock && step != Step.Welcome) {
                 val now = withContext(turns) {
@@ -157,6 +179,14 @@ class Brain(application: Application) : AndroidViewModel(application) {
 
     fun leave() {
         left = SystemClock.elapsedRealtime()
+        if (rest == 0 && paired && verify && !locked) lock()
+    }
+
+    /** Opens the settings, the page about this phone, or goes back to the chats. */
+    fun go(to: Step?) {
+        place = to
+        unchanged = ""
+        news.quiet()
     }
 
     private fun lock() {
@@ -174,6 +204,47 @@ class Brain(application: Application) : AndroidViewModel(application) {
     fun useWallpaper(yes: Boolean) {
         wallpaper = yes
         small.edit().putBoolean("wallpaper", yes).apply()
+    }
+
+    fun useTheme(name: String) {
+        theme = name
+        small.edit().putString("theme", name).apply()
+    }
+
+    fun allowPictures(yes: Boolean) {
+        pictures = yes
+        small.edit().putBoolean("pictures", yes).apply()
+    }
+
+    fun askAfter(seconds: Int) {
+        rest = seconds
+        small.edit().putInt("rest", seconds).apply()
+    }
+
+    /** Needs new keys, and so the computer at home. */
+    fun askWho(yes: Boolean) {
+        if (changing) return
+        changing = true
+        unchanged = ""
+        viewModelScope.launch {
+            try {
+                home.changeKeys(open = !yes)
+            } catch (problem: Problem) {
+                when (problem.word) {
+                    "locked" -> lock()
+                    "not-paired" -> { forget(); trouble = problem.word }
+                    else -> unchanged = problem.word
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // The phone's key store refused.
+                unchanged = "failed"
+            } finally {
+                verify = !home.open
+                changing = false
+            }
+        }
     }
 
     fun begin() {
@@ -217,6 +288,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
                     delay(1000)
                     home.models()
                 }
+                // An earlier change of the keys may have shown only now how it ended.
+                verify = !home.open
                 model = 0
                 if (models.isEmpty()) trouble = "no-model" else {
                     look()
@@ -429,6 +502,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
         stop()
         home.forget()
         paired = false
+        verify = true
+        place = null
         opened = false
         clear()
         chats = emptyList()
@@ -445,14 +520,15 @@ class Brain(application: Application) : AndroidViewModel(application) {
         page = ""
         trouble = ""
         welcomed = false
-        small.edit().clear().putBoolean("wallpaper", wallpaper).apply()
+        pictures = false
+        rest = 60
+        small.edit().clear().putBoolean("wallpaper", wallpaper).putString("theme", theme).apply()
         viewModelScope.launch(turns) { try { Link.signOut() } catch (_: Exception) { Link.stop() } }
     }
 
-    private companion object {
-        /** After so long in the background, the app asks again who is there. */
-        const val REST = 60_000L
+    companion object {
+        val RESTS = listOf(0, 60, 300, 900)
         /** With these, a phone can still chat. An older gateway knows nothing of saved chats. */
-        val NOT_SAVING = setOf("chats-away", "chats-not-allowed", "no-password-store", "password-store-locked", "chat-key-missing", "failed", "old-home")
+        private val NOT_SAVING = setOf("chats-away", "chats-not-allowed", "no-password-store", "password-store-locked", "chat-key-missing", "failed", "old-home")
     }
 }

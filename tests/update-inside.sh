@@ -71,12 +71,12 @@ end() { pkill -x aidirectio; sleep 1; rm -rf /home/tester/.cache/*/newest-releas
 asked() { [ -e /tmp/asked ]; }
 
 start; good "the window opens" shows "Security"
-bad "a list without its signature is no news" grep -qi "$next Is Ready" /tmp/words
+bad "a list without its signature is no news" grep -qi "$next .s Ready" /tmp/words
 end; mv /web/later /web/SHA256SUMS.sig
 printf 'x' >> /web/SHA256SUMS; start; shows Security; sleep 2; read_screen > /tmp/words
-bad "nor is one that was changed" grep -qi "$next Is Ready" /tmp/words
+bad "nor is one that was changed" grep -qi "$next .s Ready" /tmp/words
 end; cp /new/SHA256SUMS /web/
-start; good "says that a new version is ready" shows "$next Is Ready"; picture 1-ready
+start; good "says that a new version is ready" shows "$next .s Ready"; picture 1-ready
 shopt -s nullglob
 for one in /web/*.{rpm,deb,zst}; do printf x >> "$one"; done
 click; good "refuses a changed package" shows "Genuine"; picture 2-changed
@@ -106,8 +106,15 @@ user timeout 8 dbus-run-session /usr/bin/aidirectio >/tmp/second 2>&1
 good "a second start ends by itself" one
 mkdir -p /opt/aidirectio /var/lib/aidirectio/ollama/models $H/.local/share/$I/chats/owner; touch /var/lib/aidirectio/ollama/models/one
 chown -R 4321 $H/.local; touch $H/.local/share/$I/chats/owner/0123456789abcdef.chat
-# From the switch it is five steps with the keyboard: closing, exit, new versions, Delete All Chats, Delete Everything.
-xdotool key Tab Tab Tab Tab Tab; sleep 1; xdotool key space; sleep 1
+# With the keyboard, from the switch: closing, exit, Check for Updates.
+xdotool key Tab Tab Tab; sleep 1; xdotool key space
+good "looks for updates when asked" shows "You have the newest"; picture 5b-newest
+# The daily look, Show Log.
+xdotool key Tab Tab; sleep 1; xdotool key space; good "shows the log" shows "Only problems"; picture 5c-log
+good "with the version" grep -q "$next" /tmp/words; good "and what happened" grep -q "$next started" $H/.cache/$I/log
+bad "but not who the user is" grep -qi tester /tmp/words
+good "it can be copied" press Copy; good "and says so" shows "opied\|Co *ed"
+xdotool key Escape; sleep 1; xdotool key Tab Tab; sleep 1; xdotool key space; sleep 1
 good "asks before deleting everything" shows "Type DELETE"; picture 6-asks
 rm -f /tmp/asked; xdotool type DELETE; sleep 1; xdotool key Tab Tab; sleep 1; picture 7-word
 touch /tmp/no; xdotool key space; good "says so if the password isn't given" shows "Password Is Needed"; picture 8-no

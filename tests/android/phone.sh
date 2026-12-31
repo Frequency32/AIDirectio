@@ -28,6 +28,7 @@ pin() { sleep 2; adb shell input text 1234; adb shell input keyevent 66; }
 write() { words >/dev/null; tap "Write a message"; sleep 1; adb shell input text "$1"; sleep 1; words >/dev/null; tap Send; }
 code() { owner POST /pairing | grep -oE '[A-Za-z0-9_-]{43}'; }
 D=/data/data/$P
+down() { local _; for _ in 1 2 3; do adb shell input swipe 540 1700 540 500 200; sleep 1; done; }
 vpns() { adb shell dumpsys connectivity | grep 'NetworkAgentInfo{' | grep -c 'Transports: [A-Z|]*VPN'; }
 
 mkdir -p /work/shots; adb shell settings put system screen_off_timeout 1800000
@@ -68,7 +69,59 @@ if [ -n "${NEWS:-}" ]; then
   check "the new version is installed" "$(has)" "$new"
   sleep 2; go; sleep 3; pin; sees "opens and still knows its home" "on Your Mind" 60; shot 34-after
   check "offers nothing more" "$(words | grep -c 'is ready')" 0
-  words >/dev/null; tap 'Chats"'; sees "has the switch" "Look for New Versions"; shot 35-switch
+  words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap 'Settings"'; sleep 2; down; sees "has the switch" "Check for Updates Automatically"; shot 35-switch
+  check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
+  exit $bad
+fi
+if [ -n "${SETTINGS:-}" ]; then
+  menu() { words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap Settings; sleep 2; words >/dev/null; }
+  kept() { adb shell cat $D/shared_prefs/$1.xml | grep -c "$2"; }
+  hidden() { adb shell dumpsys window windows | grep -A25 "Window{.*$P/" | grep -m1 -o SECURE; }
+  if [ "$SETTINGS" = look ]; then
+  menu; sees "has a page for settings" "Material You"; shot 40-settings
+  tap 'Dark"'; sleep 2; shot 41-dark; check "remembers the dark theme" "$(kept app '"theme">dark')" 1
+  words >/dev/null; tap "Material You"; sleep 2; shot 42-dark-wallpaper; words >/dev/null; tap "Material You"; sleep 1
+  words >/dev/null; tap 'Light"'; sleep 1; words >/dev/null; tap 'System"'; sleep 1
+  check "goes back to the phone's own theme" "$(kept app '"theme"></string>\|"theme" />')" 1
+  words >/dev/null; tap 'This Phone"'; sees "looks at the phone" "This is an estimate" 15; shot 43-device
+  sees "knows the memory" "Memory (RAM)\|Cores" 3; down; sleep 1; shot 44-device; words >/dev/null; tap "Copy Report"; sees "copies the report" 'Copied"' 5
+  check "has no ID in it" "$(words | grep -ciE 'serial: |imei|android id')" 0
+  adb shell input keyevent 4; sleep 2; sees "goes back to the settings" "Material You"
+
+  adb shell am force-stop $P; go --ez hide true; sleep 3; pin; sees "opens with hidden pictures" "on Your Mind" 60
+  check "can't be photographed" "$(hidden)" SECURE
+  menu; tap "Allow Screenshots"; sleep 3; adb shell input keyevent 4; sleep 2
+  check "stays hidden without the PIN" "$(hidden)$(kept app 'pictures" value="true')" SECURE0
+  words >/dev/null; tap "Allow Screenshots"; pin; sleep 3; check "can be photographed after the PIN" "$(hidden)$(kept app 'pictures" value="true')" 1
+  words >/dev/null; tap "Allow Screenshots"; sleep 2; check "is hidden again without a question" "$(hidden)" SECURE
+
+  adb shell am force-stop $P; go; sleep 3; pin; sees "opens" "on Your Mind" 60; menu
+  tap "Ask Again After"; sees "offers when to ask" "15 Minutes"; shot 45-after; tap Instantly; sleep 1; check "asks more without a question" "$(kept app 'rest" value="0"')" 1
+  adb shell input keyevent 3; sleep 1; go; sees "asks at once after leaving" "Is It You\|Unlock AIDIter" 10; sleep 2; shot 45b-asks; pin; sleep 2; shot 45c-after; sees "goes on in the settings" "Material You" 40
+  words >/dev/null; tap "Ask Again After"; sleep 1; words >/dev/null; tap "15 Minutes"; sleep 3
+  check "asks less only after the PIN" "$(kept app 'rest" value="0"')" 1; pin; sleep 2; check "asks less" "$(kept app 'rest" value="900"')" 1
+  adb shell input keyevent 3; sleep 63; go; sleep 2; sees "doesn't ask after a minute any more" "Material You" 5
+
+  down; sees "shows its version" "Version" 5; words >/dev/null; tap 'Check for Updates"'; sees "looks for updates" "newest version\|couldn.*t be reached\|is ready" 45; shot 49-system
+  sees "links to the project" "Project on GitHub" 3; words >/dev/null; tap "Guide on GitHub"; sleep 4
+  check "opens the guide in the browser" "$(adb shell dumpsys activity activities | grep -qE 'dat=https://github.com' && echo yes)" yes
+  check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
+    exit $bad
+  fi
+  device() { owner GET /devices | grep -oE '"id":"[0-9a-f]+"'; }; before=$(device)
+  menu; tap "Require Verification"; sees "warns first" "Stop Asking Who You Are"; shot 46-warning; tap 'Stop Asking"'; pin
+  sleep 6; sees "says that it no longer asks" "Material You" 5; check "has other keys" "$(kept home 'open2" value="true"')" 1; shot 47-open
+  check "is still the same device" "$(device)" "$before"
+  adb shell am force-stop $P; go; sees "opens without asking" "on Your Mind" 60; write hello; sees "and gets an answer" "Done." 60
+  menu; tap "Require Verification"; sleep 6; check "has locked keys again" "$(kept home 'open2\?" value="true"')" 0
+  adb shell am force-stop $P; go; sees "asks again" "Is It You\|Unlock AIDIter" 20; sleep 2; pin; sees "and opens" "on Your Mind" 60; write hello; sees "with an answer" "Done." 60
+
+  adb shell am force-stop $P; go --ez lose true; sleep 3; pin; sees "opens again" "on Your Mind" 60; menu
+  tap "Require Verification"; sleep 2; words >/dev/null; tap 'Stop Asking"'; pin; sees "says when home doesn't answer" "may have arrived" 20; shot 48-lost
+  adb shell am force-stop $P; go; sleep 3; pin; sees "finds out which keys are good" "on Your Mind" 60; write hello; sees "and still gets an answer" "Done." 60
+  adb shell am force-stop $P; go; sees "and no longer asks then" "on Your Mind" 60
+  check "is still the same device after all" "$(device)" "$before"
+
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
   exit $bad
 fi
@@ -88,8 +141,8 @@ if [ "${CHATS:-no}" = yes ]; then
   words >/dev/null; tap "New Chat"; sleep 2; write lemons; sees "starts a second one" "I heard 1 messages" 30
   write long; sleep 3; words >/dev/null; tap Stop; sleep 2
   words >/dev/null; tap 'Chats"'; sees "lists the chats" 'text="tulips'; shot 21-chats
-  tap "Wallpaper Colors"; sleep 2; shot 21b-wallpaper; check "remembers the colors of the wallpaper" "$(adb shell cat $D/shared_prefs/app.xml | grep -c 'wallpaper" value="true')" 1
-  words >/dev/null; tap "Wallpaper Colors"; sleep 1; words >/dev/null
+  tap "Settings"; sees "opens the settings" "Material You"; tap "Material You"; sleep 2; shot 21b-wallpaper; check "remembers the colors of the wallpaper" "$(adb shell cat $D/shared_prefs/app.xml | grep -c 'wallpaper" value="true')" 1
+  words >/dev/null; tap "Material You"; sleep 1; words >/dev/null; tap Back; sleep 2; words >/dev/null; tap 'Chats"'; sleep 1; words >/dev/null
   tap "Search chats"; sleep 1; adb shell input text roses; sees "searches at home" "roses" ; sleep 1
   check "finds only the right one" "$(words | grep -c 'More for lemons')" 0; shot 22-search
   tap "More for tulips"; sleep 1; words >/dev/null; tap Rename; sleep 2; adb shell input text garden; sleep 1; words >/dev/null; shot 23-rename; tap 'Save"'
@@ -103,7 +156,7 @@ if [ "${CHATS:-no}" = yes ]; then
   check "nothing is deleted yet" "$(ls $K | wc -l)" 2
   tap 'Delete"'; sleep 3; check "deletes on the computer" "$(ls $K | wc -l)" 1
   words >/dev/null; tap 'lemons"'; sees "has the stopped answer too" "word word"
-  adb shell cmd uimode night yes >/dev/null; sleep 3; words >/dev/null; tap 'Chats"'; sleep 2; shot 27-dark; words >/dev/null; tap "Wallpaper Colors"; sleep 2; shot 28-dark-wallpaper
+  adb shell cmd uimode night yes >/dev/null; sleep 3; words >/dev/null; tap 'Chats"'; sleep 2; shot 27-dark
   # The first one closes the keyboard, if it is there.
   for _ in 1 2; do adb shell input keyevent 4; sleep 2; words | grep -q "More for" || break; done
   check "going back closes the list, not the app" "$(words | grep -c 'Write a message')" 1

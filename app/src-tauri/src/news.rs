@@ -61,13 +61,18 @@ pub fn look_for_updates(app: AppHandle, yes: bool) -> Result<(), &'static str> {
     replace(&path, if yes { b"yes" } else { b"no" }).map_err(|_| "disk")
 }
 
-/// `now`: ask even if it was asked less than a day ago.
+#[tauri::command]
+pub fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+/// `now`: ask even if it was asked less than a day ago. `wanted`: even if the daily look is switched off.
 #[tauri::command(async)]
-pub fn news(app: AppHandle, now: bool) -> Result<News, &'static str> {
+pub fn news(app: AppHandle, now: bool, wanted: bool) -> Result<News, &'static str> {
     if std::env::current_exe().ok().as_deref() != Some(Path::new(PACKAGED)) {
         return Ok(News::ByHand);
     }
-    if !looks_for_updates(app.clone()) {
+    if !wanted && !looks_for_updates(app.clone()) {
         return Ok(News::Off);
     }
     let kept = cache(&app)?.join("newest-release");
@@ -90,7 +95,10 @@ fn ask(kept: &Path) -> Result<(), &'static str> {
     let answer = match get("SHA256SUMS").and_then(|list| Ok(pack(&list, &get("SHA256SUMS.sig")?))) {
         Ok(both) => both,
         Err(Problem::NotFound) => vec![],
-        Err(_) => return Err("search-offline"),
+        Err(_) => {
+            crate::log::note("Looking for a new version failed: no answer from GitHub");
+            return Err("search-offline");
+        }
     };
     replace(kept, &answer).map_err(|_| "disk")
 }

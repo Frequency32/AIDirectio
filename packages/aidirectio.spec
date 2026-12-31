@@ -23,6 +23,9 @@ if [ "$1" = 0 ]; then
 GOODBYE
 fi
 
+%posttrans
+HELLO
+
 %files
 /usr/bin/aidirectio
 /usr/libexec/aidirectio

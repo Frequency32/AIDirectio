@@ -117,6 +117,31 @@ pub fn tailscale() -> Tailscale {
     found
 }
 
+/// For the log: only its version and state.
+pub fn in_short() -> String {
+    let found = tailscale();
+    let ours = if found.ours {
+        ""
+    } else {
+        ", not installed by AIDirectio"
+    };
+    match found.stage {
+        Stage::Missing => "Not installed".into(),
+        stage => format!("{} ({stage:?}{ours})", found.version.as_deref().unwrap_or("Unknown")),
+    }
+}
+
+/// How the computers in the private network are called, which the log must not show.
+pub fn names() -> Vec<String> {
+    let found = tailscale();
+    let devices = found.devices.into_iter().map(|one| one.name);
+    devices
+        .chain(found.name)
+        .chain(found.full_name)
+        .chain(found.account)
+        .collect()
+}
+
 fn nothing() -> Tailscale {
     Tailscale {
         stage: Stage::Off,

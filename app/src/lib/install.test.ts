@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const calls: string[] = [];
 let version: string | null;
 let install: (tell: (progress: unknown) => void) => Promise<void>;
-vi.mock("@tauri-apps/api/core", () => ({
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false,
   Channel: class { onmessage = (_: unknown) => {}; },
   invoke: (name: string, input?: { progress?: { onmessage(progress: unknown): void }; models?: boolean }) => {
     calls.push(input?.models === undefined ? name : `${name} ${input.models}`);

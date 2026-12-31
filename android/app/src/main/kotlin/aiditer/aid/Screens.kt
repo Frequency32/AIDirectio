@@ -72,11 +72,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.first
 
 private const val LOCAL = "android.permission.ACCESS_LOCAL_NETWORK"
 
 @Composable
-fun Screens(brain: Brain, unlock: () -> Unit) {
+fun Screens(brain: Brain, unlock: () -> Unit, prove: (() -> Unit) -> Unit) {
     val motion = MaterialTheme.motionScheme
     AnimatedContent(
         brain.step, label = "step",
@@ -84,11 +87,14 @@ fun Screens(brain: Brain, unlock: () -> Unit) {
     ) { step ->
         when (step) {
             Step.Chat -> Chat(brain)
+            Step.Settings -> SettingsPage(brain, prove)
+            Step.Device -> DevicePage(brain)
             Step.Welcome -> Page(null, MaterialShapes.Cookie12Sided, R.string.app_name, R.string.welcome_text, under = R.string.made_for) { Main(R.string.get_started, brain::begin) }
             Step.NoLock -> NoLock()
             Step.Locked -> {
-                // Asks at once; the button is for a second try.
-                LaunchedEffect(Unit) { unlock() }
+                // Asks at once, but not before the app is in front: Android would drop the question. The button is for a second try.
+                val life = LocalLifecycleOwner.current.lifecycle
+                LaunchedEffect(Unit) { life.currentStateFlow.first { it == Lifecycle.State.RESUMED }; unlock() }
                 Page(R.drawable.lock, MaterialShapes.Cookie9Sided, R.string.locked, R.string.locked_text) { Main(R.string.unlock, unlock) }
             }
             Step.Starting -> Wait(R.string.starting, R.string.starting_text)
@@ -100,7 +106,11 @@ fun Screens(brain: Brain, unlock: () -> Unit) {
             Step.Number -> Page(R.drawable.shield, MaterialShapes.Sunny, R.string.number, R.string.number_text) { Number(brain.number) }
             Step.Trouble -> {
                 val (title, text) = words(brain.trouble)
-                Page(R.drawable.info, MaterialShapes.SoftBurst, title, text, calm = false) { Main(R.string.again, brain::again); NewVersion(brain.news) }
+                Page(R.drawable.info, MaterialShapes.SoftBurst, title, text, calm = false) {
+                    Main(R.string.again, brain::again)
+                    Second(R.string.settings) { brain.go(Step.Settings) }
+                    NewVersion(brain.news)
+                }
             }
         }
     }
@@ -183,7 +193,7 @@ private fun Wait(@StringRes title: Int, @StringRes text: Int) = Frame {
 private fun NoLock() {
     val context = LocalContext.current
     Page(R.drawable.lock, MaterialShapes.Cookie9Sided, R.string.no_lock, R.string.no_lock_text) {
-        Main(R.string.settings) { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }
+        Main(R.string.open_settings) { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }
     }
 }
 
@@ -217,7 +227,7 @@ private fun Scan(brain: Brain) {
     var refused by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(RequestPermission()) { allowed = it; refused = !it }
     if (!allowed) return Page(R.drawable.code, MaterialShapes.Cookie4Sided, R.string.scan, if (refused) R.string.camera_text else R.string.scan_text) {
-        Main(if (refused) R.string.settings else R.string.open_camera) {
+        Main(if (refused) R.string.open_settings else R.string.open_camera) {
             if (refused) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             else ask.launch(Manifest.permission.CAMERA)
         }

@@ -1,7 +1,5 @@
 package aiditer.aid
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -25,7 +22,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -38,13 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -92,8 +86,7 @@ fun Chats(brain: Brain, drawer: DrawerState, close: () -> Unit) {
                     )
                 }
             }
-            if (hasWallpaperColors) Choice(R.string.wallpaper, R.string.wallpaper_text, brain.wallpaper, brain::useWallpaper)
-            Choice(R.string.news, R.string.news_text, brain.news.on, brain.news::use)
+            NavigationDrawerItem({ Text(stringResource(R.string.settings)) }, false, { close(); brain.go(Step.Settings) }, Modifier.padding(bottom = 12.dp), icon = { Icon(painterResource(R.drawable.settings), null) })
         }
     }
     naming?.let { one ->
@@ -117,18 +110,6 @@ fun Chats(brain: Brain, drawer: DrawerState, close: () -> Unit) {
             title = { Text(stringResource(R.string.delete_title)) }, text = { Text(stringResource(R.string.delete_text, one.name)) },
         )
     }
-}
-
-@Composable
-private fun Choice(@StringRes title: Int, @StringRes text: Int, on: Boolean, change: (Boolean) -> Unit) = Row(
-    Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest).toggleable(on, role = Role.Switch, onValueChange = change).padding(16.dp, 12.dp),
-    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-) {
-    Column(Modifier.weight(1f)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-    }
-    Switch(on, null)
 }
 
 @Composable

@@ -9,6 +9,9 @@
 //!
 //! **Signing in.** The device answers a fresh challenge twice: with its key (ECDSA P-256), and with a second key made
 //! from the secret of the QR code (HMAC-SHA256). A quantum computer could forge the first, but not the second.
+//!
+//! **New keys.** A device can replace both, for example because its owner no longer wants to unlock them with a finger.
+//! It proves that it has the old ones. The new second key is made on both sides from the old one and is never sent.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -564,6 +567,7 @@ pub(crate) fn for_devices(gateway: Arc<Gateway>) -> Router {
     let paired = Router::new()
         .route("/api/models", get(models))
         .route("/api/leave", post(leave))
+        .route("/api/keys", post(new_keys).layer(DefaultBodyLimit::max(4096)))
         .route("/api/chat", post(ask).layer(DefaultBodyLimit::max(chat::LONGEST)))
         .route("/api/chats", post(chats).layer(DefaultBodyLimit::max(16 * 1024)))
         .route(
@@ -670,27 +674,65 @@ struct SignIn {
     proof: String,
 }
 
+impl Inside {
+    /// Which device signed this text with both of its keys. The text has to hold the challenge.
+    fn proven(&mut self, answer: &SignIn, text: &str) -> Result<String, Refusal> {
+        // Each challenge is good for one try.
+        let place = self.challenges.iter().position(|(one, _)| *one == answer.challenge);
+        let fresh = place.and_then(|place| self.challenges.remove(place));
+        if fresh.is_none_or(|(_, until)| until <= Instant::now()) {
+            return Err(SIGN_IN);
+        }
+        let device = self.kept.devices.iter().find(|one| one.id == answer.device);
+        let device = device.ok_or(NOT_PAIRED)?;
+        let signature = Base64UrlUnpadded::decode_vec(&answer.signature).unwrap_or_default();
+        let signed = public_key(&device.key)
+            .zip(Signature::from_slice(&signature).ok())
+            .is_some_and(|(key, signature)| key.verify(text.as_bytes(), &signature).is_ok());
+        let second = Base64UrlUnpadded::decode_vec(&device.second).unwrap_or_default();
+        if !signed || second.is_empty() || !proves(&second, text, &answer.proof) {
+            return Err(NOT_PAIRED);
+        }
+        Ok(device.id.clone())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewKeys {
+    key: String,
+    old: SignIn,
+}
+
+/// Gives a device a new pair of keys. It stays the same device, with the same rights, and its old keys are worth nothing
+/// from now on.
+async fn new_keys(
+    State(gateway): Shared,
+    Extension(Who(device)): Extension<Who>,
+    Json(new): Json<NewKeys>,
+) -> Result<StatusCode, Refusal> {
+    let phones = &gateway.phones;
+    let mut inside = phones.inside();
+    let text = format!("aidirectio keys\n{}\n{}", new.old.challenge, new.key);
+    if inside.proven(&new.old, &text)? != device || public_key(&new.key).is_none() {
+        return Err(NOT_PAIRED);
+    }
+    phones.change(&mut inside, |kept| {
+        for one in kept.devices.iter_mut().filter(|one| one.id == device) {
+            let old = Base64UrlUnpadded::decode_vec(&one.second).unwrap_or_default();
+            let second = mac(&old, &format!("aidirectio device\n{}", new.key));
+            one.second = Base64UrlUnpadded::encode_string(&second.finalize().into_bytes());
+            one.key.clone_from(&new.key);
+        }
+    })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn sign_in(State(gateway): Shared, Json(answer): Json<SignIn>) -> Result<Response, Refusal> {
     let phones = &gateway.phones;
     let mut inside = phones.inside();
-    // Each challenge is good for one try.
-    let place = inside.challenges.iter().position(|(one, _)| *one == answer.challenge);
-    let fresh = place.and_then(|place| inside.challenges.remove(place));
-    if fresh.is_none_or(|(_, until)| until <= Instant::now()) {
-        return Err(SIGN_IN);
-    }
-    let device = inside.kept.devices.iter().find(|one| one.id == answer.device);
-    let device = device.ok_or(NOT_PAIRED)?;
     let text = format!("aidirectio session\n{}", answer.challenge);
-    let signature = Base64UrlUnpadded::decode_vec(&answer.signature).unwrap_or_default();
-    let signed = public_key(&device.key)
-        .zip(Signature::from_slice(&signature).ok())
-        .is_some_and(|(key, signature)| key.verify(text.as_bytes(), &signature).is_ok());
-    let second = Base64UrlUnpadded::decode_vec(&device.second).unwrap_or_default();
-    if !signed || second.is_empty() || !proves(&second, &text, &answer.proof) {
-        return Err(NOT_PAIRED);
-    }
-    let id = device.id.clone();
+    let id = inside.proven(&answer, &text)?;
     // When a device was here last is nice to know, but no reason to turn it away.
     let _ = phones.change(&mut inside, |kept| {
         for one in kept.devices.iter_mut().filter(|one| one.id == id) {

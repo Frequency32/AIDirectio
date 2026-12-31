@@ -76,12 +76,19 @@ impl Phone {
         json!({ "key": self.public, "name": "Phone", "proof": encode(&self.mac(&self.secret, &text)) })
     }
 
+    fn second(&self) -> Vec<u8> {
+        self.mac(&self.secret, &format!("aidirectio device\n{}", self.public))
+    }
+
     fn answer(&self, id: &str, challenge: &str) -> Value {
-        let text = format!("aidirectio session\n{challenge}");
+        self.prove(id, challenge, &format!("aidirectio session\n{challenge}"))
+    }
+
+    fn prove(&self, id: &str, challenge: &str, text: &str) -> Value {
         let signature: Signature = self.key.sign(text.as_bytes());
-        let second = self.mac(&self.secret, &format!("aidirectio device\n{}", self.public));
+        let second = self.second();
         json!({ "device": id, "challenge": challenge, "signature": encode(&signature.to_bytes()),
-            "proof": encode(&self.mac(&second, &text)) })
+            "proof": encode(&self.mac(&second, text)) })
     }
 }
 
@@ -617,4 +624,48 @@ async fn every_file_of_the_page_is_handed_out_with_the_rules() {
         );
         assert_eq!(to_bytes(answer.into_body(), 1_000_000).await.unwrap(), content);
     }
+}
+
+#[tokio::test]
+async fn a_device_replaces_its_keys_only_with_the_old_ones() {
+    let home = home(None);
+    let (phone, id) = paired(&home, 7).await;
+    let (other, other_id) = paired(&home, 9).await;
+    let cookie = signed_in(&home, &phone, &id).await;
+    // The new second key is made from the old one, so it plays the part of the code's secret.
+    let new = Phone::new(&encode(&phone.second()), 8);
+    let ask = |old: Value, key: &str| json!({ "key": key, "old": old });
+    let text = |challenge: &str, key: &str| format!("aidirectio keys\n{challenge}\n{key}");
+    let send = |cookie: String, body: Value| {
+        let devices = home.devices.clone();
+        async move { call(&devices, "POST", "/api/keys", &cookie, body).await.0 }
+    };
+    let one = challenge_from(&home).await;
+    let good = ask(phone.prove(&id, &one, &text(&one, &new.public)), &new.public);
+    assert_eq!(send(String::new(), good.clone()).await, 401);
+    // Signed for another key, as an answer for signing in, by another device, and for another device.
+    let key = &new.public;
+    for wrong in 0..4 {
+        let one = challenge_from(&home).await;
+        let old = match wrong {
+            0 => phone.prove(&id, &one, &text(&one, &other.public)),
+            1 => phone.answer(&id, &one),
+            2 => other.prove(&id, &one, &text(&one, key)),
+            _ => other.prove(&other_id, &one, &text(&one, key)),
+        };
+        assert_eq!(send(cookie.clone(), ask(old, key)).await, 401, "{wrong}");
+    }
+    let one = challenge_from(&home).await;
+    let broken = ask(phone.prove(&id, &one, &text(&one, "AAAA")), "AAAA");
+    assert_eq!(send(cookie.clone(), broken).await, 401);
+    signed_in(&home, &phone, &id).await;
+
+    assert_eq!(send(cookie.clone(), good.clone()).await, 204);
+    assert_eq!(send(cookie, good).await, 401, "only once");
+    signed_in(&home, &new, &id).await;
+    signed_in(&home, &other, &other_id).await;
+    let old = phone.answer(&id, &challenge_from(&home).await);
+    assert_eq!(call(&home.devices, "POST", "/api/session", "", old).await.0, 401);
+    let (_, all, _) = call(&home.owner, "GET", "/devices", "", json!({})).await;
+    assert_eq!(all.as_array().unwrap().len(), 2);
 }

@@ -1,16 +1,22 @@
 //! Stops all of AIDirectio's services when the user exits the app, and starts them again when they open it. Neither
 //! asks for a password, so this can do nothing else. Tailscale goes on, because the user may need it for other things.
 
-use std::fs;
+use std::{fs, path::Path};
 
 use crate::install::{BRIDGE, GATEWAY, GATEWAY_SOCKET, Installer, OLLAMA, PHONE_SOCKET, Problem, SOCKET, UNITS};
+use crate::{REVISION, VERSION, installed_below};
+
+/// Whose AIDirectio this is, as the installed services say.
+pub fn owner_below(root: &Path) -> Option<u32> {
+    let unit = fs::read_to_string(root.join(UNITS).join(GATEWAY_SOCKET)).ok()?;
+    let owner = unit.lines().find_map(|line| line.strip_prefix("SocketUser="))?;
+    owner.parse().ok().filter(|owner| *owner != 0)
+}
 
 impl Installer {
     /// Other people with an account on this computer may not decide about it.
     fn only_owner(&self) -> Result<(), Problem> {
-        let unit = fs::read_to_string(self.at(UNITS).join(GATEWAY_SOCKET)).unwrap_or_default();
-        let owner = unit.lines().find_map(|line| line.strip_prefix("SocketUser="));
-        match owner.is_some_and(|owner| owner == self.owner.to_string()) {
+        match owner_below(&self.root) == Some(self.owner) {
             true => Ok(()),
             false => Err(Problem::Step("This AIDirectio belongs to somebody else.".into())),
         }
@@ -36,6 +42,27 @@ impl Installer {
         let _lock = self.lock()?;
         self.only_owner()?;
         self.open_sockets()
+    }
+
+    /// After the system's package manager has installed another version: brings the services to it, so that the window
+    /// needn't ask for the password again. Whatever this leaves undone, the window offers.
+    pub fn follow(&self) -> Result<(), Problem> {
+        let revision = fs::read_to_string(self.at("opt/aidirectio/REVISION")).unwrap_or_default();
+        // A newer Ollama has to be downloaded first, which only the window does.
+        if revision.trim() == REVISION || installed_below(&self.root).as_deref() != Some(VERSION) {
+            return Ok(());
+        }
+        let resting = !(self.run)("systemctl", &["is-enabled", "--quiet", GATEWAY_SOCKET]);
+        let result = match self.update() {
+            // The update that the window started. It brings the services along itself.
+            Err(Problem::Busy) => return Ok(()),
+            result => result,
+        };
+        // Whoever has exited the program wants nothing of it to run.
+        if resting {
+            self.rest()?;
+        }
+        result
     }
 
     /// The services start when somebody asks at their sockets.
@@ -107,6 +134,49 @@ mod tests {
                 < at("systemctl enable --now aidirectio-ollama-bridge.socket aidirectio-gateway.socket")
         );
         at("systemctl enable --now aidirectio-koboldcpp.socket");
+    }
+
+    #[test]
+    fn services_follow_the_package() {
+        let computer = Computer::new("rest-follow");
+        let answer = "{\"version\":\"VERSION\"}";
+        let mut installer = computer.installer(answer);
+        // Nothing is installed, or it is already this version.
+        installer.follow().unwrap();
+        assert!(computer.ran.borrow().is_empty() && owner_below(&computer.root).is_none());
+        let revision = computer.root.join("opt/aidirectio/REVISION");
+        for name in ["ollama/VERSION", "REVISION"] {
+            installer.write(&format!("opt/aidirectio/{name}"), b"", 0o644).unwrap();
+        }
+        fs::write(computer.root.join("opt/aidirectio/ollama/VERSION"), VERSION).unwrap();
+        fs::write(&revision, REVISION).unwrap();
+        installer.follow().unwrap();
+        assert!(computer.ran.borrow().is_empty());
+        // The window's own update is going on.
+        fs::write(&revision, "1").unwrap();
+        let lock = installer.lock().unwrap();
+        installer.follow().unwrap();
+        assert_eq!(fs::read_to_string(&revision).unwrap(), "1");
+        drop(lock);
+        computer.ran.take();
+        installer.follow().unwrap();
+        assert_eq!(fs::read_to_string(&revision).unwrap(), REVISION);
+        assert_eq!(owner_below(&computer.root), Some(1234));
+        let off = |one: &String| one.starts_with("systemctl disable --now");
+        assert!(!computer.ran.take().iter().any(off));
+        // After exiting the program, everything is off again in the end.
+        fs::write(&revision, "1").unwrap();
+        let run = installer.run;
+        installer.run = Box::new(move |program, words| run(program, words) && words[0] != "is-enabled");
+        installer.follow().unwrap();
+        assert_eq!(fs::read_to_string(&revision).unwrap(), REVISION);
+        let ran = computer.ran.take();
+        assert!(ran.iter().rposition(off) > ran.iter().rposition(|one| one.starts_with("systemctl enable")));
+        // Another Ollama has to be downloaded first.
+        fs::write(&revision, "1").unwrap();
+        fs::write(computer.root.join("opt/aidirectio/ollama/VERSION"), "0.0.1").unwrap();
+        installer.follow().unwrap();
+        assert!(computer.ran.borrow().is_empty());
     }
 
     #[test]

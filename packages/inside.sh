@@ -34,14 +34,14 @@ find $TREE -type d -exec chmod 755 {} +
 rm -f /out/*
 
 # Fedora
-sed -e "/^GOODBYE$/{r packages/goodbye.sh" -e "d}" packages/aidirectio.spec > /tmp/aidirectio.spec
+sed -e "/^GOODBYE$/{r packages/goodbye.sh" -e "d}" -e "/^HELLO$/{r packages/hello.sh" -e "d}" packages/aidirectio.spec > /tmp/aidirectio.spec
 rpmbuild -bb --quiet --define "_topdir /tmp/rpm" --define "version $VERSION" --define "tree $TREE" \
   --define "_binary_payload w19.zstdio" /tmp/aidirectio.spec
 cp /tmp/rpm/RPMS/x86_64/*.rpm /out/
 
 # Arch. makepkg refuses to run as the admin.
 mkdir -p /tmp/arch /var/lib/pacman && cp packages/PKGBUILD /tmp/arch/
-{ echo "pre_remove() {"; grep -v '^#' packages/goodbye.sh; echo "}"; } > /tmp/arch/aidirectio.install
+{ echo "pre_remove() {"; grep -v '^#' packages/goodbye.sh; echo "}"; echo "post_upgrade() {"; grep -v '^#' packages/hello.sh; echo "}"; } > /tmp/arch/aidirectio.install
 chown -R nobody /tmp/arch
 (cd /tmp/arch && setpriv --reuid nobody --clear-groups env HOME=/tmp/arch CARCH=x86_64 PKGEXT=.pkg.tar.zst PACKAGER="Frequency32 <Frequency32@users.noreply.github.com>" makepkg --nodeps --noconfirm)
 cp /tmp/arch/*.pkg.tar.zst /out/
@@ -65,6 +65,7 @@ Description: Private AI at home, reachable from anywhere
  encrypted on the disk, and lets only your own devices in.
 END
 { echo "#!/bin/sh"; echo 'if [ "$1" = remove ]; then'; grep -v '^#' packages/goodbye.sh; echo fi; } > $TREE/DEBIAN/prerm
-chmod 755 $TREE/DEBIAN $TREE/DEBIAN/prerm
+{ echo "#!/bin/sh"; echo 'if [ "$1" = configure ]; then'; grep -v '^#' packages/hello.sh; echo fi; } > $TREE/DEBIAN/postinst
+chmod 755 $TREE/DEBIAN $TREE/DEBIAN/prerm $TREE/DEBIAN/postinst
 dpkg-deb --root-owner-group --build $TREE /out/aidirectio_${VERSION}_amd64.deb
 cd /out && sha256sum -- * > SHA256SUMS && ls -la

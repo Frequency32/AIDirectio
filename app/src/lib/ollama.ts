@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { real } from "./computer";
 
 export type Progress = { stage: "downloading" | "checking" | "copying"; bytes: number; total: number } | { stage: "installing" };
 
@@ -67,6 +68,7 @@ const problems: Record<string, [title: string, text: string]> = {
   "no-sign-in-page": ["The Page Didn't Open", "Tailscale's page to sign in isn't ready, or no web browser could be opened. Try again in a moment."],
   "no-newer-version": ["Nothing Newer to Install", "The newest version is installed already."],
   "update-failed": ["The Update Wasn't Installed", "Your system's package manager reported a problem. Check your internet connection, install your system's updates, then try again."],
+  "log-disk": ["The Log Wasn't Saved", "Choose another folder, one that you may write to."],
   "not-starting": ["Ollama Didn't Start", "It was installed but didn't answer, so everything was put back as it was."],
 };
 
@@ -75,5 +77,7 @@ export const PROBLEMS = Object.keys(problems);
 /** What went wrong, in plain words. `undefined` if the user stopped it, which is no problem. */
 export function explainProblem(problem: unknown): [title: string, text: string] | undefined {
   if (problem === "cancelled") return undefined;
+  // For the log in Settings. It takes only short names, never text.
+  if (real) void invoke("note_problem", { word: String(problem) }).catch(() => {});
   return problems[String(problem)] ?? ["That Didn't Work", "Something unexpected went wrong. Try again."];
 }

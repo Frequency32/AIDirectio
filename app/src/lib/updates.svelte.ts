@@ -10,8 +10,8 @@ export type News = { state: "off" | "by-hand" | "nothing" | "current" | "unknown
 export type Backend = {
   needs(): Promise<Need[]>;
   run(what: Need["what"], tell: (progress: Progress) => void): Promise<void>;
-  /** `now`: also if it asked less than a day ago. */
-  news?(now: boolean): Promise<News>;
+  /** `now`: also if it asked less than a day ago. `wanted`: also if the daily look is switched off. */
+  news?(now: boolean, wanted: boolean): Promise<News>;
   /** Installs the new version of AIDirectio, and then starts the window anew. */
   renew?(tell: (progress: Progress) => void): Promise<void>;
 };
@@ -23,7 +23,7 @@ const desktop: Backend = {
     // Installing an engine brings our own parts along.
     return parts && !old.length ? [{ what: "parts", download: 0 }] : old;
   },
-  news: (now) => invoke("news", { now }),
+  news: (now, wanted) => invoke("news", { now, wanted }),
   renew: async (tell) => {
     const progress = new Channel<Progress>();
     progress.onmessage = tell;
@@ -55,10 +55,10 @@ export class Updates {
     this.needs = needs;
     this.looked = true;
   }
-  /** Whether there is a new version of AIDirectio. It really asks only once a day, unless `now`. */
-  async ask(now = false) {
+  /** Whether there is a new version of AIDirectio. It really asks only once a day, unless `now`; `wanted` asks even if that is switched off. */
+  async ask(now = false, wanted = false) {
     if (this.working || !this.#backend.news) return;
-    this.news = await this.#backend.news(now).catch((): News => (this.news.state === "new" ? this.news : { state: "unknown" }));
+    this.news = await this.#backend.news(now, wanted).catch((): News => (this.news.state === "new" ? this.news : { state: "unknown" }));
   }
   /** Updates AIDirectio itself. If it works, this window is replaced by the new one. */
   async renew() {

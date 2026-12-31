@@ -11,11 +11,11 @@ sudo() { if [ "$(id -u)" = 0 ]; then "$@"; else command sudo "$@"; fi; }
 echo "$PRETTY_NAME"
 helper=/usr/libexec/aidirectio/aidirectio-helper
 case "$ID" in
-  fedora) add() { sudo dnf -y install "$@"; }; again() { sudo dnf -y reinstall "$package"; }; away() { sudo dnf -y remove aidirectio; }; screen="xorg-x11-server-Xvfb xwininfo" ;;
+  fedora) add() { sudo dnf -y install "$@"; }; again() { sudo env SUDO_UID=$(id -u other) dnf -y reinstall "$package"; }; away() { sudo dnf -y remove aidirectio; }; screen="xorg-x11-server-Xvfb xwininfo" ;;
   arch) sudo pacman -Sy --noconfirm archlinux-keyring >/dev/null 2>&1; sudo pacman -Su --noconfirm >/tmp/up 2>&1 || tail -3 /tmp/up
-    add() { case "$1" in /*) sudo pacman -U --noconfirm "$@" ;; *) sudo pacman -S --needed --noconfirm "$@" ;; esac; }; again() { sudo pacman -U --noconfirm "$package"; }; away() { sudo pacman -R --noconfirm aidirectio; }; screen="xorg-server-xvfb xorg-xauth xorg-xwininfo" ;;
+    add() { case "$1" in /*) sudo pacman -U --noconfirm "$@" ;; *) sudo pacman -S --needed --noconfirm "$@" ;; esac; }; again() { sudo env SUDO_UID=$(id -u other) pacman -U --noconfirm "$package"; }; away() { sudo pacman -R --noconfirm aidirectio; }; screen="xorg-server-xvfb xorg-xauth xorg-xwininfo" ;;
   *) export DEBIAN_FRONTEND=noninteractive; sudo apt-get update >/dev/null 2>&1
-    add() { sudo apt-get -y install "$@"; }; again() { sudo apt-get -y install --reinstall "$package"; }; away() { sudo apt-get -y remove aidirectio; }; screen="xvfb xauth x11-utils" ;;
+    add() { sudo apt-get -y install "$@"; }; again() { sudo env SUDO_UID=$(id -u other) apt-get -y install --reinstall "$package"; }; away() { sudo apt-get -y remove aidirectio; }; screen="xvfb xauth x11-utils" ;;
 esac
 window() {
   timeout 25 xvfb-run -a bash -c 'aidirectio & app=$!; for _ in $(seq 20); do sleep 1; xwininfo -root -tree | grep -q "\"AIDirectio\"" && { kill $app; exit 0; }; done; exit 1'
@@ -60,6 +60,22 @@ if [ -n "$size" ]; then
   sudo touch /var/lib/aidirectio/ollama/models/mine
   good "the package can be installed again" again
   good "and the engines go on" gateway
+  # An earlier version of the services. Another user installs the new package.
+  unit=/etc/systemd/system/aidirectio-gateway.socket program=/opt/aidirectio/bin/aidirectio-gateway
+  now=$(cat /opt/aidirectio/REVISION)
+  older() { echo 1 | sudo tee /opt/aidirectio/REVISION >/dev/null; sudo touch -d 2020-01-01 $program; }
+  follows() { [ "$(cat /opt/aidirectio/REVISION)" = "$now" ] && find $program -newermt 2021-01-01 | grep .; }
+  older; good "with older services, it can be installed too" again
+  good "and brings them along" follows
+  good "they still belong to the same user" grep -x "SocketUser=$(id -u)" $unit
+  good "and answer" gateway
+  at_desk "$(id -u)" pkexec $switch rest; older
+  good "it can be installed after exiting the program" again
+  good "which brings them along too" follows
+  bad "but nothing of it runs then" some
+  bad "nor will after a restart" sh -c "ls /etc/systemd/system/sockets.target.wants | grep aidirectio"
+  good "until the owner starts it" at_desk "$(id -u)" pkexec $switch wake
+  good "then it answers" gateway
   if [ -d new ]; then
     version() { case "$ID" in fedora) rpm -q --qf '%{VERSION}' aidirectio ;; arch) pacman -Q aidirectio | sed 's/.* //; s/-.*//' ;; *) dpkg-query -W -f '${Version}' aidirectio ;; esac; }
     case "$ID" in fedora) new=$(echo new/*.rpm) ;; arch) new=$(echo new/*.zst) ;; *) new=$(echo new/*.deb) ;; esac

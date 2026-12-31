@@ -17,7 +17,7 @@ Desktop: `app/src/app.css`. Android: `android/app/src/main/kotlin/aiditer/aid/Th
 
 - Brass is decoration and never a message. Amber is clearly more orange than brass.
 - Text needs a contrast of 4.5 to 1 on every surface it stands on, borders of fields 3 to 1. Calculate it for both looks when a colour changes.
-- **Material You:** on Android 12 or newer, Wallpaper Colors in the list of chats takes the scheme from the wallpaper. It is off at first. `Signs` in `Theme.kt` (green, amber) stays the same with every wallpaper.
+- **Material You:** on Android 12 or newer, Material You under Appearance in the settings takes the scheme from the wallpaper. It is off at first. `Signs` in `Theme.kt` (green, amber) stays the same with every wallpaper.
 
 ## Letters
 - **Titles:** Marcellus, like an engraved nameplate. It has one weight: never make it bold, and don't use it for text below about 20 pixels.

@@ -1,7 +1,6 @@
 package aiditer.aid
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
@@ -63,8 +62,7 @@ private val type = Typography().run {
 val hasWallpaperColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 @Composable
-fun Look(wallpaper: Boolean, content: @Composable () -> Unit) {
-    val night = isSystemInDarkTheme()
+fun Look(wallpaper: Boolean, night: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = when {
         wallpaper && hasWallpaperColors -> if (night) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

@@ -260,6 +260,7 @@ fn leave(app: &AppHandle) {
         {
             return stay(&app);
         }
+        crate::log::note("AIDirectio exited");
         app.exit(0);
     });
 }

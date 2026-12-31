@@ -5,7 +5,7 @@ members = ["crates/chats", "crates/connection", "crates/download", "crates/gatew
 default-members = ["crates/chats", "crates/connection", "crates/download", "crates/gateway", "crates/hardware", "crates/helper", "crates/models", "crates/sources"]
 
 [workspace.package]
-version = "0.3.2"
+version = "0.3.3"
 edition = "2024"
 license = "GPL-3.0-only"
 publish = false

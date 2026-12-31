@@ -8,7 +8,9 @@
 #                                 app in a folder such as aiditer-v0.7.1, SHA256SUMS and SHA256SUMS.sig.
 #                                 The app then needs TEST_RELEASES=http://news:8000 and TEST_KEY. APP=<file> starts with
 #                                 another version
-#                                 NEARBY=no refuses the local network, CHATS=yes tries the saved chats instead of the rest
+#                                 NEARBY=no refuses the local network, CHATS=yes tries the saved chats instead of the rest,
+#                                 SETTINGS=look the settings,
+#                                 SETTINGS=keys switching verification off and on
 # "phone" needs: podman build -t aidirectio-emulator tests/android
 set -uo pipefail
 here=$(dirname "$(realpath "$0")"); root=$here/../..; what=${1:-link}; n=aid-$what-$$
@@ -36,6 +38,6 @@ else
     podman run -d --name $n-news --network $n --network-alias news --security-opt label=disable -v "$work/web:/web:ro" aidirectio-build python3 -I -m http.server -d /web 8000 >/dev/null
   fi
   cp "${APP:-$root/android/app/build/outputs/apk/release/app-release.apk}" "$work/app.apk"
-  timeout -k 5 400 podman run --name $n-it --network $n --device /dev/kvm --security-opt label=disable --cpus 10 --shm-size 2g -e NEARBY -e CHATS -e NEWS -v "$work:/work" -v "$work/run:/run/aidirectio" -v "$here/phone.sh:/phone.sh:ro" aidirectio-emulator bash /phone.sh
+  timeout -k 5 560 podman run --name $n-it --network $n --device /dev/kvm --security-opt label=disable --cpus 10 --shm-size 2g -e NEARBY -e CHATS -e SETTINGS -e NEWS -v "$work:/work" -v "$work/run:/run/aidirectio" -v "$here/phone.sh:/phone.sh:ro" aidirectio-emulator bash /phone.sh
   bad=$?; [ -z "${SHOTS:-}" ] || cp "$work"/shots/*.png "$SHOTS"; exit $bad
 fi

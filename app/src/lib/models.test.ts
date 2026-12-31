@@ -5,7 +5,7 @@ import type { Mine, Offer, Overview, Shown } from "./models";
 type Input = Record<string, unknown> & { progress?: { onmessage(progress: unknown): void } };
 const calls: string[] = [];
 let answers: Record<string, (input: Input) => unknown>;
-vi.mock("@tauri-apps/api/core", () => ({
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => false,
   Channel: class { onmessage = (_: unknown) => {}; },
   invoke: async (name: string, input: Input = {}) => {
     const { progress: _, ...rest } = input;

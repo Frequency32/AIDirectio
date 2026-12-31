@@ -45,6 +45,7 @@ fn main() -> ExitCode {
     let known = [
         "install-ollama",
         "update",
+        "update-installed",
         "install-update",
         "remove-ollama",
         "remove-ollama-and-models",
@@ -67,6 +68,13 @@ fn main() -> ExitCode {
     }
     // New files can be changed by the admin only, whatever the caller had set.
     rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o022));
+    // For the packages. The one who installs may be somebody else than the one whose AI this is.
+    if action == "update-installed" {
+        return match aidirectio_helper::rest::owner_below("/".as_ref()) {
+            Some(owner) => end(Installer::here(owner).follow()),
+            None => ExitCode::SUCCESS,
+        };
+    }
     // Removing asks for nobody's name. The system's package manager does it too, when the package goes.
     let removing_all = action == "remove-ollama";
     let Some(owner) = owner().or(removing_all.then_some(0)) else {
@@ -117,7 +125,7 @@ fn copy(from: &std::path::Path, to: &std::path::Path) -> Result<(), Problem> {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "Usage: aidirectio-helper install-ollama | update | install-update | remove-ollama | remove-ollama-and-models | install-llama-cpp | remove-llama-cpp | install-koboldcpp | remove-koboldcpp | use-folder <folder> | use-default-folder | install-tailscale | connect-tailscale | remove-tailscale | open-door <name> | close-door"
+        "Usage: aidirectio-helper install-ollama | update | update-installed | install-update | remove-ollama | remove-ollama-and-models | install-llama-cpp | remove-llama-cpp | install-koboldcpp | remove-koboldcpp | use-folder <folder> | use-default-folder | install-tailscale | connect-tailscale | remove-tailscale | open-door <name> | close-door"
     );
     ExitCode::from(2)
 }

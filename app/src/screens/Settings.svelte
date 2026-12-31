@@ -7,6 +7,7 @@
   import { explainProblem } from "../lib/ollama";
   import { invoke } from "@tauri-apps/api/core";
   import { updates } from "../lib/updates.svelte";
+  import Log from "../lib/Log.svelte";
   const styles = [["", "Same as system"], ["light", "Light"], ["dark", "Dark"]] as const;
   let look = $state<Look>(kept());
   let word = $state("");
@@ -21,8 +22,13 @@
   let chats = $state<"" | "asking" | "deleting" | "deleted">("");
   let problem = $state<[string, string] | undefined>();
   let looks = $state(true);
+  let version = $state("");
+  let checking = $state(false);
+  let checked = $state(false);
+  let log = $state(false);
   onMount(async () => {
     if (!real) return;
+    version = await invoke<string>("app_version").catch(() => "");
     looks = await invoke<boolean>("looks_for_updates").catch(() => true);
     early = await invoke<boolean>("starts_at_login").catch(() => false);
     const closing = await invoke<{ exits: boolean; icon: boolean }>("after_closing").catch(() => ({ exits: false, icon: true }));
@@ -67,6 +73,20 @@
     await invoke("look_for_updates", { yes: looks }).catch(() => { looks = !looks; });
     await updates.ask();
   }
+  async function check() {
+    checking = true;
+    checked = false;
+    await updates.ask(true, true);
+    checking = false;
+    checked = true;
+  }
+  const answers = {
+    current: "You have the newest version.",
+    nothing: "You have the newest version.",
+    off: "You have the newest version.",
+    "by-hand": "This AIDirectio wasn't installed from a package, so it can't be updated here.",
+    unknown: "GitHub couldn't be reached. Check your internet connection, then try again.",
+  };
   async function deleteChats() {
     chats = "deleting";
     problem = undefined;
@@ -107,8 +127,25 @@
       <label class="choice"><input type="radio" name="after" value="exit" bind:group={after} onchange={changeClosing} /><span><b>Exit the Program</b><span class="small soft">The engines and all services stop. Your devices can't chat until you open AIDirectio again, even after a restart. Tailscale goes on.</span></span></label>
     </fieldset>
     <div><button class="button" onclick={() => { if (real) void invoke("exit_program"); }}>Exit the Program</button></div>
+  </section>
+  <section class="card stack">
+    <h2>Updates</h2>
+    <div class="row between">
+      <p>{version ? `You have AIDirectio ${version}.` : "Is there a newer AIDirectio?"}</p>
+      <button class="button" disabled={checking || !!updates.working} onclick={check}>{checking ? "Asking GitHub…" : "Check for Updates"}</button>
+    </div>
+    <div aria-live="polite">
+      {#if checked && updates.news.state === "new"}
+        <div class="row between"><p><strong>AIDirectio {updates.news.version} Is Ready.</strong> It's signed by its maker.</p><button class="button main" disabled={!!updates.working || !!session.live} onclick={() => updates.renew()}>Update</button></div>
+      {:else if checked}<p>{answers[updates.news.state as keyof typeof answers]}</p>{/if}
+    </div>
     <label class="row"><input type="checkbox" bind:checked={looks} onchange={change} /> Tell me about new versions of AIDirectio</label>
     <p class="small soft">Once a day, AIDirectio asks GitHub for its newest version. GitHub sees this computer's internet address, as every website does, and nothing about you or your chats. New versions of the engines come with it.</p>
+  </section>
+  <section class="card stack">
+    <h2>Help</h2>
+    <p>If something doesn't work, the log helps to find out why. It holds no chats, keys or passwords, and names and internet addresses are taken out. It stays on this computer unless you give it to somebody.</p>
+    <div><button class="button" onclick={() => (log = true)}>Show Log</button></div>
   </section>
   <section class="card stack">
     <h2>Chats</h2>
@@ -139,9 +176,11 @@
     {/if}
   </section>
 </div>
+{#if log}<Log close={() => (log = false)} />{/if}
 
 <style>
   .wide { max-width: 48rem; }
+  .between { justify-content: space-between; }
   .card > label.row { min-height: 2.75rem; flex-wrap: nowrap; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   legend { padding: 0 0 0.5rem; font-weight: 600; }

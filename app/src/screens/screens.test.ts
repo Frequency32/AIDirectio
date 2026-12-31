@@ -85,6 +85,31 @@ test("closing the window keeps AIDirectio running until the user wants something
   expect([...document.querySelectorAll("button")].some((one) => one.textContent === "Exit the Program")).toBe(true);
 });
 
+test("the log shows everything, or only problems", async () => {
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  show(Settings);
+  click("Show Log");
+  await new Promise((done) => setTimeout(done));
+  flushSync();
+  const lines = () => [...document.querySelectorAll("dialog li")].map((one) => one.classList.contains("problem"));
+  expect(lines()).toEqual([true, false, false]);
+  document.querySelector<HTMLInputElement>("dialog input")!.click();
+  flushSync();
+  expect(lines()).toEqual([true]);
+  click("Copy");
+  await new Promise((done) => setTimeout(done));
+  flushSync();
+  expect(text()).toContain("Copied.");
+});
+
+test("looking for updates by hand gives an answer", async () => {
+  show(Settings);
+  click("Check for Updates");
+  await new Promise((done) => setTimeout(done));
+  flushSync();
+  expect(text()).toContain("You have the newest version.");
+});
+
 test("the engine comes before the model, and Ollama is suggested", () => {
   const open = (step: number) => { location.hash = `#/setup/${step}`; dispatchEvent(new HashChangeEvent("hashchange")); flushSync(); };
   open(3);
