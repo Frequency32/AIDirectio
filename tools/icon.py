@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the marks of AIDirectio and AIDIter and writes them everywhere they are used: python3 tools/icon.py
 
-AIDirectio: a classical villa with a lit door. AIDIter, the Android app: a gate, and a path that winds through it to
+AIDirectio: a Gothic cathedral with a lit door and rose window. AIDIter, the Android app: a gate, and a path that winds through it to
 the light. On the icons they stand in a laurel wreath. All shapes are here and nowhere else;
 afterwards make the desktop's PNG files as described in docs/DESIGN.md.
 """
@@ -44,6 +44,14 @@ class Shape:
             ("M", [(x1, bottom)]), ("L", [(x1, y)]), ("C", [(x1, y - k), (x - k, top), (x, top)]),
             ("C", [(x + k, top), (x2, y - k), (x2, y)]), ("L", [(x2, bottom)]), ("Z", [])])
 
+    def lancet(self, x1, top, x2, bottom):
+        """A pointed arch: both sides are parts of circles around the other side's foot."""
+        w, x = x2 - x1, (x1 + x2) / 2
+        y = top + w * 0.866
+        return self + Shape([
+            ("M", [(x1, bottom)]), ("L", [(x1, y)]), ("C", [(x1, y - w * 0.3573), (x - w * 0.3094, top + w * 0.1786), (x, top)]),
+            ("C", [(x + w * 0.3094, top + w * 0.1786), (x2, y - w * 0.3573), (x2, y)]), ("L", [(x2, bottom)]), ("Z", [])])
+
     def at(self, scale, dx, dy):
         return Shape([(c, [(x * scale + dx, y * scale + dy) for x, y in p]) for c, p in self.parts])
 
@@ -51,28 +59,51 @@ class Shape:
         return "".join(c + " ".join(f"{n(x)},{n(y)}" for x, y in p) for c, p in self.parts)
 
 
-# The villa, in a square of 64. Holes come from the even-odd rule.
-def villa(fine):
-    k = 12.5 * 0.5523
-    s = Shape([  # the dome, cut off along the gable
-        ("M", [(19.5, 20)]), ("L", [(19.5, 18)]), ("C", [(19.5, 18 - k), (32 - k, 5.5), (32, 5.5)]),
-        ("C", [(32 + k, 5.5), (44.5, 18 - k), (44.5, 18)]), ("L", [(44.5, 20)]), ("L", [(32, 14.5)]), ("Z", [])])
-    s = s.circle(32, 1.9, 1.5).rect(31.3, 3.2, 32.7, 5.7) if fine else s.rect(30.8, 2, 33.2, 5.7)
-    s = s.poly((32, 16), (58.5, 27.6), (5.5, 27.6))  # the gable
-    s = s.poly((32, 19.4), (47, 26), (17, 26)).circle(32, 23.3, 1.4) if fine else s
-    s = s.rect(8, 28.7, 56, 31.5)  # the beam
-    for x in (13.5, 22.5, 41.5, 50.5) if fine else (14.5, 49.5):
-        w = 2.1 if fine else 3.4
-        s = s.rect(x - w - 1.1, 32.5, x + w + 1.1, 34.2).poly((x - w + 0.3, 34.2), (x + w - 0.3, 34.2), (x + w, 48.3), (x - w, 48.3))
-        s = s.rect(x - w - 1.1, 48.3, x + w + 1.1, 50)
-        s = s.rect(x - 0.35, 35.6, x + 0.35, 47) if fine else s
-    return s.rect(7, 51, 57, 53.2).rect(3.5, 54.2, 60.5, 57)  # the steps
+# The cathedral, in a square of 64. Holes come from the even-odd rule, so parts must not overlap.
+def cathedral(fine):
+    s = Shape()
+    if not fine:
+        for x in (13, 51):  # two towers with spires
+            s = s.poly((x, -3), (x + 6.5, 21), (x - 6.5, 21)).rect(x - 6.5, 23, x + 6.5, 52).lancet(x - 2.4, 27, x + 2.4, 40)
+        s = s.rect(30.7, -1, 33.3, 11).rect(27.6, 2, 30.7, 4.6).rect(33.3, 2, 36.4, 4.6)  # the cross
+        s = s.poly((32, 12.5), (42.3, 26), (42.3, 52), (21.7, 52), (21.7, 26)).lancet(25.5, 29, 38.5, 52)
+        return s.rect(3, 54, 61, 58)
+    for x, out in ((16.2, -1), (47.8, 1)):
+        s = s.poly((x, -1.6), (x + 4.3, 17.6), (x - 4.3, 17.6))  # the spire
+        s = s.circle(x, -2.6, 0.9)
+        for d in (-5.7, 5.7):  # a pinnacle on each corner
+            s = s.poly((x + d, 10.6), (x + d + 1.05, 17.6), (x + d - 1.05, 17.6))
+        s = s.rect(x - 7.3, 18.5, x + 7.3, 20.1)
+        s = s.rect(x - 6.4, 21, x + 6.4, 34.2)  # where the bells hang
+        for d in (-2.7, 2.7):
+            s = s.lancet(x + d - 1.5, 22.8, x + d + 1.5, 32.6)
+        s = s.rect(x - 7.3, 35.1, x + 7.3, 36.5)
+        s = s.poly((x - 6.4, 37.4), (x + 6.4, 37.4), (x + 6.4 + (0.9 if out > 0 else 0), 51), (x - 6.4 - (0.9 if out < 0 else 0), 51))
+        s = s.lancet(x - 3, 40.3, x + 3, 51)  # a side door
+    # Between them the nave, with a cross on its gable.
+    s = s.rect(31.35, 2.6, 32.65, 12).rect(29, 5, 31.35, 6.3).rect(32.65, 5, 35, 6.3)
+    s = s.poly((32, 13), (39.9, 22.6), (39.9, 35.3), (24.1, 35.3), (24.1, 22.6)).circle(32, 26.6, 6.3)
+    s = s.poly((24.1, 51), (24.1, 36.4), (39.9, 36.4), (39.9, 51)).lancet(26.3, 37.4, 37.7, 51)
+    s = s.lancet(27, 38.6, 37, 51).lancet(28, 39.9, 36, 51)  # the arch of the door has a step
+    return s.rect(7.4, 52, 56.6, 53.8).rect(5.2, 54.8, 58.8, 57.4)  # the steps
 
 
-VILLA = villa(True)
-DOOR = Shape().arch(27.4, 35.4, 36.6, 50)
-SMALL = villa(False)
-SMALL_DOOR = Shape().arch(25, 34, 39, 50)
+def rose(x, y, r):
+    """The round window: eight panes around a small one."""
+    s = Shape().circle(x, y, r * 0.2)
+    for i in range(8):
+        a = pi * (2 * i + 1) / 8
+
+        def p(far, turn):
+            return x + r * far * cos(a + turn), y + r * far * sin(a + turn)
+        s += Shape([("M", [p(0.32, 0)]), ("L", [p(0.74, 0.3)]), ("C", [p(0.98, 0.27), p(0.98, -0.27), p(0.74, -0.3)]), ("Z", [])])
+    return s
+
+
+CATHEDRAL = cathedral(True)
+DOOR = Shape().lancet(28.6, 40.7, 35.4, 51) + rose(32, 26.6, 5.9)
+SMALL = cathedral(False)
+SMALL_DOOR = Shape().lancet(27, 32, 37, 52)
 
 
 def line(points):
@@ -179,9 +210,9 @@ def picture():
 
 def svg(small):
     """The desktop's icon, 512 wide. The small one leaves out what 32 pixels can't show."""
-    house, door = (SMALL, SMALL_DOOR) if small else (VILLA, DOOR)
+    house, door = (SMALL, SMALL_DOOR) if small else (CATHEDRAL, DOOR)
     k = 6.4 if small else 3.95
-    x, y = 256 - 32 * k, 256 - 29.5 * k - (0 if small else 8)
+    x, y = 256 - 32 * k, 256 - 29.5 * k - (-2 if small else 1)
     house, door = house.at(k, x, y), door.at(k, x, y)
     bright, shade = (s.at(1, 256, 256) for s in wreath(180, 58))
     frame = "" if small else '<rect x="17" y="17" width="478" height="478" rx="102" fill="none" stroke="url(#b)" stroke-width="5"/>'
@@ -229,11 +260,11 @@ def android():
 
 
 def square():
-    """For home screens, which cut the picture themselves: colour up to the edge, and the house in the part that is always seen."""
-    k = 4.1
-    x, y = 256 - 32 * k, 256 - 29.5 * k
+    """For home screens, which cut the picture themselves: colour up to the edge, and the cathedral in the part that is always seen."""
+    k = 5
+    x, y = 256 - 32 * k, 256 - 27.5 * k
     text = svg(False)
-    house, door = VILLA.at(k, x, y), DOOR.at(k, x, y)
+    house, door = CATHEDRAL.at(k, x, y), DOOR.at(k, x, y)
     start = text[: text.index('<rect')]
     return start + f'<rect width="512" height="512" fill="url(#a)"/><circle cx="256" cy="{n(y + 43 * k)}" r="{n(19 * k)}" fill="url(#c)"/><path d="{house}" fill="url(#b)" fill-rule="evenodd"/><path d="{door}" fill="#ffe6ae"/></svg>\n'
 
@@ -242,10 +273,10 @@ def main():
     site = ROOT / "crates/gateway/site"
     (site / "icon.svg").write_text(svg(True))
     (site / "square.svg").write_text(square())
-    (site / "villa.js").write_text(f'// Written by tools/icon.py.\nexport const VILLA = "{VILLA}";\nexport const DOOR = "{DOOR}";\n')
+    (site / "cathedral.js").write_text(f'// Written by tools/icon.py.\nexport const CATHEDRAL = "{CATHEDRAL}";\nexport const DOOR = "{DOOR}";\n')
     (ROOT / "app/public/icon.svg").write_text(svg(False))
     (ROOT / "app/src-tauri/icons/small.svg").write_text(svg(True))
-    (ROOT / "app/src/lib/villa.ts").write_text(f'// Written by tools/icon.py.\nexport const VILLA = "{VILLA}";\nexport const DOOR = "{DOOR}";\n// For small sizes.\nexport const SMALL = "{SMALL}";\nexport const SMALL_DOOR = "{SMALL_DOOR}";\n')
+    (ROOT / "app/src/lib/cathedral.ts").write_text(f'// Written by tools/icon.py.\nexport const CATHEDRAL = "{CATHEDRAL}";\nexport const DOOR = "{DOOR}";\n// For small sizes.\nexport const SMALL = "{SMALL}";\nexport const SMALL_DOOR = "{SMALL_DOOR}";\n')
     code = ROOT / "android/app/src/main/kotlin/aiditer/aid/Marks.kt"
     code.parent.mkdir(parents=True, exist_ok=True)
     names = {"GATE": GATE, "PATH": PATH, "LIGHT": LIGHT, "SMALL_GATE": SMALL_GATE, "SMALL_PATH": SMALL_PATH, "SMALL_LIGHT": SMALL_LIGHT}

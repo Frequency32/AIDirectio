@@ -126,6 +126,8 @@
     <string name="project_text">源代码和所有版本</string>
     <string name="wiki">GitHub 上的指南</string>
     <string name="wiki_text">每一步的帮助（英文）</string>
+    <string name="licenses">许可证</string>
+    <string name="licenses_text">AIDIter 中的开源组件</string>
     <string name="phone">手机</string>
     <string name="brand">品牌</string>
     <string name="phone_model">型号</string>

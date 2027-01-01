@@ -1,6 +1,6 @@
 // What every screen is made of. Text is always put in as text, never as HTML.
 import { t } from "./language.js";
-import { DOOR, VILLA } from "./villa.js";
+import { CATHEDRAL, DOOR } from "./cathedral.js";
 
 /** An element with text or other elements inside. */
 export function make(kind, settings = {}, ...inside) {
@@ -39,15 +39,15 @@ export const sign = (name) => drawing("svg", { class: "sign", viewBox: "0 0 24 2
 /** The house with its lit door. While `awake`, its light breathes: the AI is getting ready. */
 export function house(size) {
   const stops = (...all) => all.map(([offset, color, opacity = 1]) => drawing("stop", { offset, "stop-color": color, "stop-opacity": opacity }));
-  const one = drawing("svg", { class: "house", width: size, height: size, viewBox: "-14 -16 92 92", "aria-hidden": "true" },
+  const one = drawing("svg", { class: "house", width: size, height: size, viewBox: "-14 -18 92 92", "aria-hidden": "true" },
     drawing("defs", {},
       drawing("linearGradient", { id: "brass", gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: 48, y2: 60 }, ...stops([0, "#fbf0cf"], [0.45, "#d8b873"], [1, "#98742f"])),
       drawing("radialGradient", { id: "ground", cy: 0.35, r: 0.75 }, ...stops([0, "#23604b"], [0.6, "#0f3227"], [1, "#071712"])),
       drawing("radialGradient", { id: "glow" }, ...stops([0, "#ffd98a", 0.75], [1, "#ffd98a", 0]))),
-    drawing("circle", { cx: 32, cy: 30, r: 45, fill: "url(#ground)" }),
-    drawing("circle", { cx: 32, cy: 30, r: 42.5, fill: "none", stroke: "url(#brass)" }),
+    drawing("circle", { cx: 32, cy: 28, r: 45, fill: "url(#ground)" }),
+    drawing("circle", { cx: 32, cy: 28, r: 42.5, fill: "none", stroke: "url(#brass)" }),
     drawing("circle", { class: "glow", cx: 32, cy: 43, r: 19, fill: "url(#glow)" }),
-    drawing("path", { d: VILLA, fill: "url(#brass)", "fill-rule": "evenodd" }),
+    drawing("path", { d: CATHEDRAL, fill: "url(#brass)", "fill-rule": "evenodd" }),
     drawing("path", { d: DOOR, fill: "#ffe6ae" }));
   return one;
 }

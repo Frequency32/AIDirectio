@@ -25,17 +25,18 @@ Desktop: `app/src/app.css`. Android: `android/app/src/main/kotlin/aiditer/aid/Th
 - Both fonts are bundled, with their licences in `app/public/licenses` and `android/app/src/main/assets/licenses`.
 
 ## The icons
-AIDirectio's is the villa, where the AI lives. AIDIter's is a gate with a path that winds through it to the light: the way home. Same brass, same laurel, so they belong together; nothing else may look like either.
+AIDirectio's is a Gothic cathedral with a lit door and rose window, where the AI lives (the owner's wish; until 0.5.0 it was a villa with a dome). AIDIter's is a gate with a path that winds through it to the light: the way home. Same brass, same laurel, so they belong together; nothing else may look like either.
 
 `python3 tools/icon.py` draws both and writes every file with them. After a change, make the desktop's PNG files too, in `app`:
 
     npx tauri icon public/icon.svg -o /tmp/icons           # icon.png, 128x128.png, 128x128@2x.png
     npx tauri icon src-tauri/icons/small.svg -o /tmp/small  # only 32x32.png, which has no wreath
+    npx tauri icon ../crates/gateway/site/square.svg -p 180,192,512 -o /tmp/square  # the website's icon-….png
 
 Android colours the layer `icon_mono` after the wallpaper, if the home screen has themed icons switched on. The path and the light are solid there, the gate is paler, so the path stands out in every colour.
 
 ## Shapes and motion
-- **The villa** (`House.svelte`) on the desktop and the website, **the gate** (`Gate.kt`) in AIDIter. On empty screens and the start of the setup. Their light breathes only while an answer is awaited; then it means "your AI is getting ready".
+- **The cathedral** (`House.svelte`) on the desktop and the website, **the gate** (`Gate.kt`) in AIDIter. On empty screens and the start of the setup. Their light breathes only while an answer is awaited; then it means "your AI is getting ready".
 - Desktop: cards with large round corners, buttons like pills, switches instead of boxes to tick. A new screen comes up part by part (`.arrive`), once, in under a second.
 - Choosing one from a list on the desktop: `Select.svelte`, never the system's `<select>`, whose list has foreign colours and letters. The one under the pointer is on a brass wash, the chosen one has a brass tick. A long list stands in two columns. The website has the same look in a sheet (`pick` in `parts.js`), which also suits a thumb.
 - Android: Material 3 Expressive. Its shapes, springy motion, loading sign and wavy progress are used as they are; what to do is at the bottom, near the thumb.

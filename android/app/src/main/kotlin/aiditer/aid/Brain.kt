@@ -28,7 +28,7 @@ enum class Step {
     NoLock, Locked, Choose, Starting, SignIn, Approval, Nearby, Scan, Number, Opening, Trouble, Chat,
     /** Setting up models on this phone. */
     SetPhone, SetSource, SetList, SetHub, SetDone,
-    Settings, Models, Hub, Looks, Privacy, Device, System;
+    Settings, Models, Hub, Looks, Privacy, Device, System, Licenses;
 
     val sets get() = this in SetPhone..SetDone
 }

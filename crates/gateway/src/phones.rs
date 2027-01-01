@@ -558,7 +558,7 @@ const SITE: [(&str, &str, &[u8]); 27] = [
     file!("/languages/zh-Hans.js", SCRIPT),
     file!("/languages/zh-Hant.js", SCRIPT),
     file!("/parts.js", SCRIPT),
-    file!("/villa.js", SCRIPT),
+    file!("/cathedral.js", SCRIPT),
     file!("/qr/decode.js", SCRIPT),
     file!("/qr/index.js", SCRIPT),
     file!("/style.css", "text/css; charset=utf-8"),

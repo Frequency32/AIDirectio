@@ -100,6 +100,7 @@ fun Screens(brain: Brain, unlock: () -> Unit, prove: (() -> Unit) -> Unit) {
             Step.Looks -> LooksPage(brain)
             Step.Privacy -> PrivacyPage(brain, prove)
             Step.System -> SystemPage(brain)
+            Step.Licenses -> LicensesPage(brain)
             Step.Device -> DevicePage(brain)
             Step.NoLock -> NoLock()
             Step.Locked -> {

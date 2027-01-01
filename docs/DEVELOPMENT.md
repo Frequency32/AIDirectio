@@ -58,6 +58,11 @@ language, with the English text as the key. `es-419.json` (Latin America) holds 
   Apple's own help pages in each language.
 - Corrections by people who speak a language well are very welcome, above all for the texts about security.
 
+## Parts made by others
+Each build collects the licences of everything inside with `tools/notices.py`, and stops if one is unknown or doesn't go
+together with GPL-3.0. They end up in the packages as `THIRD-PARTY.txt` and in AIDIter under System, Licenses. The website's
+are in `crates/gateway/site/licenses.txt`, written by hand.
+
 ## Checks
     cargo test                              # everything except the desktop window
     cd app && npm run check && npm test     # the interface

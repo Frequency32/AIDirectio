@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -50,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,9 +70,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.NumberFormat
 
 private const val PROJECT = "https://github.com/Frequency32/AIDirectio"
 
@@ -201,6 +205,36 @@ fun SystemPage(brain: Brain) = Sheet(R.string.system, { brain.go(Step.Settings) 
         }
         Entry(R.string.project, stringResource(R.string.project_text)) { browse(PROJECT) }
         Entry(R.string.wiki, stringResource(R.string.wiki_text)) { browse("$PROJECT/wiki") }
+        Entry(R.string.licenses, stringResource(R.string.licenses_text)) { brain.go(Step.Licenses) }
+    }
+}
+
+/** The lines of a licence are made for wide screens, so a paragraph becomes one line. Points, copyrights and names stay. */
+private val broken = Regex("(?<=\\S)[ \t]*\n[ \t]*(?![ \t]*([-*•=]|\\(?\\w{1,3}[.)] |Copyright|©))")
+private fun flowing(part: String) = if (part.startsWith("====")) part else part.replace(broken, " ")
+
+/** The licences of all parts made by others. Thousands of lines, so only what is on the screen is drawn. */
+@Composable
+fun LicensesPage(brain: Brain) {
+    val assets = LocalContext.current.assets
+    val parts by produceState(emptyList<String>()) { value = withContext(Dispatchers.IO) { assets.open("licenses/All.txt").bufferedReader().use { it.readText() }.split(Regex("\n{2,}")).filter(String::isNotBlank).map(::flowing) } }
+    BackHandler { brain.go(Step.System) }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.licenses), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { IconButton({ brain.go(Step.System) }, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.back), stringResource(R.string.back)) } },
+        )
+    }) { bars ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, bars.calculateTopPadding(), 16.dp, bars.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            items(parts) { part ->
+                // A line of signs, and below it the names of the parts.
+                val names = part.startsWith("====")
+                Text(
+                    if (names) part.substringAfter('\n') else part, Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = if (names) 32.dp else 8.dp),
+                    if (names) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, style = if (names) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     }
 }
 

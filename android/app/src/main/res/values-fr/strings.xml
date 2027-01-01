@@ -126,6 +126,8 @@
     <string name="project_text">Le code source et toutes les versions</string>
     <string name="wiki">Guide sur GitHub</string>
     <string name="wiki_text">De l’aide à chaque étape, en anglais</string>
+    <string name="licenses">Licences</string>
+    <string name="licenses_text">Les composants open source d’AIDIter</string>
     <string name="phone">Téléphone</string>
     <string name="brand">Marque</string>
     <string name="phone_model">Modèle</string>

@@ -105,6 +105,7 @@ if [ "${LANGUAGES:-}" = app ]; then
     sees "changes to $name at once" "text=\"$(said $tag appearance)\"" 8; check "Android knows it" "$(chosen)" "[$tag]"; shot "52-$tag-settings"
     adb shell input keyevent 4; sleep 1; words >/dev/null; tap "$(said $tag privacy)\""; sleep 2; shot "53-$tag-privacy"; adb shell input keyevent 4; sleep 1
     words >/dev/null; tap "$(said $tag models)\""; sleep 2; shot "53-$tag-models"; adb shell input keyevent 4; sleep 1
+    words >/dev/null; tap "$(said $tag system)\""; sleep 2; shot "53-$tag-system"; sees "the licences are there" "text=\"$(said $tag licenses)\"" 5; adb shell input keyevent 4; sleep 1
     adb shell input keyevent 4; sleep 2; sees "the chat too" "$(said $tag write)" 5; shot "54-$tag-chat"
     words >/dev/null; tap "$(said $tag connection)"; sleep 4; shot "55-$tag-connection"; adb shell input keyevent 4; sleep 1
     looks
@@ -156,7 +157,8 @@ if [ -n "${SETTINGS:-}" ]; then
   adb shell input keyevent 3; sleep 63; go; sleep 2; sees "doesn't ask after a minute any more" "Ask Again After" 5
 
   adb shell input keyevent 4; sleep 1; page System; sees "shows its version" "Version" 5; words >/dev/null; tap 'Check for Updates"'; sees "looks for updates" "newest version\|couldn.*t be reached\|is ready" 45; shot 49-system
-  sees "links to the project" "Project on GitHub" 3; words >/dev/null; tap "Guide on GitHub"; sleep 4
+  sees "links to the project" "Project on GitHub" 3; words >/dev/null; tap 'Licenses"'; sees "has the licences of its parts" "Redistributions of source code" 10; shot 49b-licenses
+  for _ in 1 2 3; do words | grep -q "androidx.activity:activity " && break; down; done; sees "all of them" "androidx.activity:activity " 3; adb shell input keyevent 4; sleep 1; sees "and goes back" "Project on GitHub" 5; words >/dev/null; tap "Guide on GitHub"; sleep 4
   check "opens the guide in the browser" "$(adb shell dumpsys activity activities | grep -qE 'dat=https://github.com' && echo yes)" yes
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
     exit $bad

@@ -14,6 +14,10 @@ export TAURI_CONFIG='{"build":{"frontendDist":"/tmp/dist"}}'
 export RUSTFLAGS="--remap-path-prefix=/src=aidirectio --remap-path-prefix=/cargo=cargo -C strip=symbols"
 cargo build --release --locked -p aidirectio -p aidirectio-helper -p aidirectio-gateway --features tauri/custom-protocol
 
+# The licences of everything inside.
+cargo metadata --format-version 1 --locked --filter-platform x86_64-unknown-linux-gnu > /tmp/parts.json
+python3 tools/notices.py desktop /tmp/parts.json /tmp/app/node_modules /tmp/THIRD-PARTY.txt
+
 # Only a test may trust another key.
 for one in aidirectio aidirectio-helper; do
   grep -qaF "${AIDIRECTIO_TEST_KEY:-a1e49f026b797cac3900997d5d1650f6d7f5a7c0057d73b3f1ab916faf5f18e6}" /target/release/$one || { echo "$one trusts another key." >&2; exit 1; }
@@ -30,6 +34,7 @@ put 644 $icons/32x32.png usr/share/icons/hicolor/32x32/apps/aidirectio.png
 put 644 $icons/128x128.png usr/share/icons/hicolor/128x128/apps/aidirectio.png
 put 644 $icons/128x128@2x.png usr/share/icons/hicolor/256x256/apps/aidirectio.png
 put 644 LICENSE usr/share/licenses/aidirectio/LICENSE
+put 644 /tmp/THIRD-PARTY.txt usr/share/licenses/aidirectio/THIRD-PARTY.txt
 find $TREE -type d -exec chmod 755 {} +
 rm -f /out/*
 
@@ -49,6 +54,7 @@ cp /tmp/arch/*.pkg.tar.zst /out/
 # Debian and Ubuntu, which keep licences elsewhere.
 mkdir -p $TREE/usr/share/doc/aidirectio $TREE/DEBIAN
 mv $TREE/usr/share/licenses/aidirectio/LICENSE $TREE/usr/share/doc/aidirectio/copyright
+mv $TREE/usr/share/licenses/aidirectio/THIRD-PARTY.txt $TREE/usr/share/doc/aidirectio/
 rm -r $TREE/usr/share/licenses
 cat > $TREE/DEBIAN/control <<END
 Package: aidirectio
