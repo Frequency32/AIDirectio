@@ -188,4 +188,4 @@ class WebKit(Page):
     async def size(self, wide, high):
         await self.ask("POST", "/window/rect", {"width": wide, "height": high})
 
-BROWSERS = {"chromium": Chromium, "firefox": Firefox, "webkit": WebKit}
+BROWSERS = {"chromium": Chromium, "languages": Chromium, "firefox": Firefox, "webkit": WebKit}

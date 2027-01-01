@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, w } from "./lib/language.svelte";
   import Gauge from "@lucide/svelte/icons/gauge";
   import Globe from "@lucide/svelte/icons/globe-lock";
   import MessageCircle from "@lucide/svelte/icons/message-circle";
@@ -25,13 +26,13 @@
   import Setup from "./screens/Setup.svelte";
 
   const menu: { id: Screen; name: string; icon: typeof Globe }[] = [
-    { id: "chat", name: "Chat", icon: MessageCircle },
-    { id: "models", name: "Engines and Models", icon: Package },
-    { id: "dashboard", name: "Dashboard", icon: Gauge },
-    { id: "away", name: "Away from Home", icon: Globe },
-    { id: "devices", name: "Devices", icon: MonitorSmartphone },
-    { id: "security", name: "Security Check", icon: ShieldCheck },
-    { id: "settings", name: "Settings", icon: Cog },
+    { id: "chat", name: w("Chat"), icon: MessageCircle },
+    { id: "models", name: w("Engines and Models"), icon: Package },
+    { id: "dashboard", name: w("Dashboard"), icon: Gauge },
+    { id: "away", name: w("Away from Home"), icon: Globe },
+    { id: "devices", name: w("Devices"), icon: MonitorSmartphone },
+    { id: "security", name: w("Security Check"), icon: ShieldCheck },
+    { id: "settings", name: w("Settings"), icon: Cog },
   ];
   const screens = { setup: Setup, chat: Chat, models: Models, dashboard: Dashboard, away: Away, devices: Devices, security: Security, settings: Settings, options: Options };
   // It changes from another screen, or when Tailscale is switched off elsewhere.
@@ -46,11 +47,11 @@
 {#if nav.now.screen !== "options"}
 <p class="preview">
   {#if real}
-    <span><strong>Early version.</strong> Nobody from outside has reviewed its security yet.</span>
+    <span><strong>{t("Early version.")}</strong> {t("Nobody from outside has reviewed its security yet.")}</span>
   {:else}
-    <span><strong>Design preview.</strong> Everything here is sample data. Nothing is installed or changed.</span>
+    <span><strong>{t("Design preview.")}</strong> {t("Everything here is sample data. Nothing is installed or changed.")}</span>
   {/if}
-  {#if alone}<a href="#/chat">Main App</a>{:else}<a href="#/setup/1"><WandSparkles size={14} aria-hidden="true" /> First-Time Setup</a>{/if}
+  {#if alone}<a href="#/chat">{t("Main App")}</a>{:else}<a href="#/setup/1"><WandSparkles size={14} aria-hidden="true" /> {t("First-Time Setup")}</a>{/if}
 </p>
 {/if}
 
@@ -58,11 +59,11 @@
   <main class="alone"><Current /></main>
 {:else}
   <div class="shell">
-    <nav aria-label="Main">
+    <nav aria-label={t("Main")}>
       <strong class="brand"><House size={38} plain /> <span>AIDirectio</span></strong>
       {#each menu as item}
-        <a href="#/{item.id}" title={(innerWidth.current ?? 0) <= 1080 ? item.name : undefined} aria-current={nav.now.screen === item.id ? "page" : undefined}>
-          <item.icon size={20} strokeWidth={1.75} aria-hidden="true" /> <span>{item.name}</span>
+        <a href="#/{item.id}" title={(innerWidth.current ?? 0) <= 1080 ? t(item.name) : undefined} aria-current={nav.now.screen === item.id ? "page" : undefined}>
+          <item.icon size={20} strokeWidth={1.75} aria-hidden="true" /> <span>{t(item.name)}</span>
         </a>
       {/each}
     </nav>

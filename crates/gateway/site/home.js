@@ -1,4 +1,5 @@
 // The keys of this device, and how it talks to the gateway at home. The other side is crates/gateway/src/phones.rs.
+import { t } from "./language.js";
 
 const coder = new TextEncoder();
 const bytes = (text) => coder.encode(text);
@@ -92,10 +93,10 @@ export const apple = about.includes("iPhone") || pad;
 export const macSafari = !apple && about.includes("Macintosh") && about.includes("Safari") && !/Chrome|Chromium|Edg|Firefox/.test(about);
 
 function nameOfDevice() {
-  const kinds = [["iPhone", "iPhone"], ["Android", /Mobile/.test(about) ? "Android Phone" : "Android Tablet"], ["Windows", "Windows PC"], ["CrOS", "Chromebook"], ["Mac", "Mac"], ["Linux", "Linux PC"]];
-  const kind = pad ? "iPad" : (kinds.find(([sign]) => about.includes(sign))?.[1] ?? "Device");
+  const kinds = [["iPhone", "iPhone"], ["Android", /Mobile/.test(about) ? t("Android Phone") : t("Android Tablet")], ["Windows", t("Windows PC")], ["CrOS", "Chromebook"], ["Mac", "Mac"], ["Linux", t("Linux PC")]];
+  const kind = pad ? "iPad" : (kinds.find(([sign]) => about.includes(sign))?.[1] ?? t("Device"));
   // An installed app on an iPhone or a Mac has keys of its own, so the owner may see the same device twice.
-  return installed ? `${kind} (App)` : kind;
+  return installed ? t("{kind} (App)", { kind }) : kind;
 }
 
 // ---- Pairing.

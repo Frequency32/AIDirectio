@@ -60,6 +60,7 @@ Section: utils
 Priority: optional
 Homepage: https://github.com/Frequency32/AIDirectio
 Depends: libc6 (>= 2.36), libgcc-s1, libwebkit2gtk-4.1-0, libjavascriptcoregtk-4.1-0, libsoup-3.0-0, libgtk-3-0t64 | libgtk-3-0, libglib2.0-0t64 | libglib2.0-0, libdbus-1-3, iproute2, pkexec, polkitd, xdg-utils, systemd
+Recommends: fonts-noto-cjk
 Description: Private AI at home, reachable from anywhere
  Installs and runs local AI closed off from every network, chats with it
  encrypted on the disk, and lets only your own devices in.

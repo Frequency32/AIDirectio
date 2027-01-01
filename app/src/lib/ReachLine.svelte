@@ -1,31 +1,32 @@
 <script lang="ts">
+  import { t } from "./language.svelte";
   import Lock from "@lucide/svelte/icons/lock";
 
   // Who can reach the AI, drawn as the path a message takes. It is on every screen, so the answer is never hidden.
   // `now`: only what is built already. `open`: allowed devices can reach it. Without it, the design with remote access.
   let { now = false, open = false, large = false }: { now?: boolean; open?: boolean; large?: boolean } = $props();
   const stops = $derived(now ? [
-    { name: open ? "This Window and Your Devices" : "This Window", detail: "" },
+    { name: open ? t("This Window and Your Devices") : t("This Window"), detail: "" },
     { name: "AIDirectio", detail: "" },
-    { name: "Your Engine", detail: "" },
+    { name: t("Your Engine"), detail: "" },
   ] : [
-    { name: "Your Devices", detail: "2 approved" },
-    { name: "Tailscale", detail: "Private network" },
-    { name: "AIDirectio", detail: "Checks each key" },
-    { name: "Ollama", detail: "This computer only" },
+    { name: t("Your Devices"), detail: t("{count} approved", { count: 2 }) },
+    { name: "Tailscale", detail: t("Private network") },
+    { name: "AIDirectio", detail: t("Checks each key") },
+    { name: "Ollama", detail: t("This computer only") },
   ]);
 </script>
 
 <div class={["reach", { large }]}>
-  <ol aria-label="The path from your devices to the AI">
+  <ol aria-label={t("The path from your devices to the AI")}>
     {#each stops as stop, i}
       <li>
-        {#if i}<span class="link"><Lock size={large ? 16 : 12} aria-label="Encrypted or local connection" /></span>{/if}
+        {#if i}<span class="link"><Lock size={large ? 16 : 12} aria-label={t("Encrypted or local connection")} /></span>{/if}
         <span class="stop"><strong>{stop.name}</strong>{#if large}<span class="soft small">{stop.detail}</span>{/if}</span>
       </li>
     {/each}
   </ol>
-  {#if !large}<span class="verdict">{now && !open ? "Only on this computer" : "Only your devices can get in"}</span>{/if}
+  {#if !large}<span class="verdict">{now && !open ? t("Only on this computer") : t("Only your devices can get in")}</span>{/if}
 </div>
 
 <style>

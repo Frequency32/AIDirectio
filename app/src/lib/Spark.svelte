@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { num, t } from "./language.svelte";
   // One reading over the last minute, with a crosshair. The dashboard's "Show as Numbers" is its table view.
   // `every`: seconds between two values.
   let { values, unit, max, label, every }: { values: number[]; unit: string; max: number; label: string; every: number } = $props();
@@ -20,7 +21,7 @@
   }
 </script>
 
-<div class="spark" bind:clientWidth={width} role="img" aria-label="{label} over the last minute, now {values.at(-1)} {unit}"
+<div class="spark" bind:clientWidth={width} role="img" aria-label={t("{label} over the last minute, now {at} {unit}", { label, at: values.at(-1) ?? 0, unit })}
   onpointermove={move} onpointerleave={() => (at = null)}>
   <svg {width} {height} aria-hidden="true">
     <line x1="4" x2={width - 4} y1={height - 4} y2={height - 4} class="base" />
@@ -34,7 +35,7 @@
   </svg>
   {#if at !== null}
     <span class="tip small number" style:left="{Math.max(60, Math.min(width - 60, x(at)))}px">
-      <strong>{values[at]} {unit}</strong> · {(values.length - 1 - at) * every} s ago
+      <strong>{num(values[at] ?? 0, Number.isInteger(values[at]) ? 0 : 1)} {unit}</strong> · {t("{count} s ago", { count: (values.length - 1 - at) * every })}
     </span>
   {/if}
 </div>

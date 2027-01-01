@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { num, say, t } from "./language.svelte";
   import { onMount } from "svelte";
   import { real } from "./computer";
   import { backend as usual, ENGINES, type Backend, type Engine, type EngineId } from "./engines";
@@ -23,7 +24,7 @@
   const byId = $derived(new Map<string, Engine>(engines.map((one) => [one.id, one])));
   const others = $derived(engines.filter((one) => one.id !== "ollama" && one.version).map((one) => ENGINES[one.id].name));
   const ready = $derived(!real || !!version);
-  const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
+  const gb = (bytes: number) => num(bytes / 1e9, 1);
   $effect(() => { busy = working !== null || ollamaBusy || updates.working !== null; });
   // Ollama was installed or removed below, which changes the others too.
   $effect(() => { void version; void look(); });
@@ -57,16 +58,16 @@
   const remove = () => run({ stage: "removing" }, () => backend.remove(picked));
   const choose = () => run(null, () => backend.choose(picked));
   const tune = $derived(advanced ? () => run(null, () => backend.tune(picked)) : undefined);
-  const status = (one: Engine) => (!one.version ? "Not Installed" : one.chosen ? "In Use" : "Installed");
+  const status = (one: Engine) => (!one.version ? t("Not Installed") : one.chosen ? t("In Use") : t("Installed"));
 </script>
 
 {#if !working && !ollamaBusy}<Update {updates} ended={look} />{/if}
 <fieldset class="stack tight" disabled={busy}>
-  <legend>Engine</legend>
+  <legend>{t("Engine")}</legend>
   {#each Object.entries(ENGINES) as [id, { name, good }]}
     <label class="choice">
       <input type="radio" name="engine" value={id} bind:group={picked} onchange={() => { asking = false; problem = undefined; }} />
-      <span><strong>{name}</strong>{#if id === "ollama"} <span class="tag small">Suggested</span>{/if}<br />{good}</span>
+      <span><strong>{name}</strong>{#if id === "ollama"} <span class="tag small">{t("Suggested")}</span>{/if}<br />{t(good)}</span>
       {#if byId.has(id)}<span class={["small", "end", byId.get(id)!.chosen && byId.get(id)!.version ? "private" : "soft"]}>{status(byId.get(id)!)}</span>{/if}
     </label>
   {/each}
@@ -75,46 +76,46 @@
 <!-- What is installed is looked at anew after an update. -->
 {#if !updates.working}
 {#if picked === "ollama" || !ready}
-  {#if picked !== "ollama"}<Notice tone="look" title="Ollama Comes First" text="It looks after the models that {about.name} uses, so it has to be installed too. After that, you can add {about.name} here." />{/if}
-  {#if real}<OllamaInstall bind:version bind:busy={ollamaBusy} {others} {tune} />{:else}<p class="soft">Installing works only in the desktop app.</p>{/if}
+  {#if picked !== "ollama"}<Notice tone="look" title={t("Ollama Comes First")} text={t("It looks after the models that {name} uses, so it has to be installed too. After that, you can add {name} here.", { name: about.name })} />{/if}
+  {#if real}<OllamaInstall bind:version bind:busy={ollamaBusy} {others} {tune} />{:else}<p class="soft">{t("Installing works only in the desktop app.")}</p>{/if}
 {:else if one}
-  <h2>{one.version ? `${about.name} Is Installed` : `Add ${about.name}`}</h2>
+  <h2>{one.version ? t("{name} Is Installed", { name: about.name }) : t("Add {name}", { name: about.name })}</h2>
 {/if}
 {#if ready && one}
   <div class="stack" aria-live="polite">
     {#if problem}<Notice tone="look" title={problem[0]} text={problem[1]} />{/if}
     {#if working?.stage === "downloading"}
       <div class="stack tight">
-        <span class="row apart"><span>Downloading {about.name} from its official source</span><span class="number soft">{gb(working.bytes)} of {gb(Math.max(working.total, 1e8))} GB</span></span>
-        <progress value={working.bytes} max={working.total} aria-label="Download progress"></progress>
+        <span class="row apart"><span>{t("Downloading {name} from its official source", { name: about.name })}</span><span class="number soft">{t("{bytes} of {total} GB", { bytes: gb(working.bytes), total: gb(Math.max(working.total, 1e8)) })}</span></span>
+        <progress value={working.bytes} max={working.total} aria-label={t("Download progress")}></progress>
       </div>
-      <p class="soft">Next, your system asks for your password.</p>
-      <div><button class="button" onclick={() => cancelInstall()}>Stop</button></div>
+      <p class="soft">{t("Next, your system asks for your password.")}</p>
+      <div><button class="button" onclick={() => cancelInstall()}>{t("Stop")}</button></div>
     {:else if working}
-      <p>{working.stage === "removing" ? "" : "The download is genuine. "}Type your password in the window that opens.{working.stage === "removing" ? "" : " Installing then takes up to a minute."}</p>
-      <progress aria-label={working.stage === "removing" ? "Removing" : "Installing"}></progress>
+      <p>{say(working.stage !== "removing" && t("The download is genuine."), t("Type your password in the window that opens."), working.stage !== "removing" && t("Installing then takes up to a minute."))}</p>
+      <progress aria-label={working.stage === "removing" ? t("Removing") : t("Installing")}></progress>
     {:else if !one.version && picked !== "ollama"}
-      <p>It uses the models you already have, without a second copy. AIDirectio downloads {gb(one.download)} GB, checks that it's genuine, then asks for your password. It needs {about.room} on your disk.</p>
-      <p>It's closed off like Ollama: no internet, no home network, and it can only read your models. Only one engine has a model in memory at a time.</p>
-      <div><button class="button main" onclick={install}>Download and Install</button></div>
+      <p>{t("It uses the models you already have, without a second copy. AIDirectio downloads {download} GB, checks that it's genuine, then asks for your password. It needs {room} GB on your disk.", { download: gb(one.download), room: num(about.room, 1) })}</p>
+      <p>{t("It's closed off like Ollama: no internet, no home network, and it can only read your models. Only one engine has a model in memory at a time.")}</p>
+      <div><button class="button main" onclick={install}>{t("Download and Install")}</button></div>
     {:else if one.version}
       {#if one.chosen}
-        <p><strong>{about.name} answers your chats.</strong></p>
+        <p><strong>{t("{name} answers your chats.", { name: about.name })}</strong></p>
       {:else}
-        <div><button class="button main" onclick={choose}>Use {about.name} for Chats</button></div>
+        <div><button class="button main" onclick={choose}>{t("Use {name} for Chats", { name: about.name })}</button></div>
       {/if}
       {#if picked !== "ollama"}
-        <p class="soft">Version {one.version}. It starts when needed and stops after 10 quiet minutes.</p>
-        {#if picked === "koboldcpp"}<p class="soft">Its very first answer can take a few minutes, because your graphics card is prepared for it once.</p>{/if}
+        <p class="soft">{t("Version {version}. It starts when needed and stops after 10 quiet minutes.", { version: one.version })}</p>
+        {#if picked === "koboldcpp"}<p class="soft">{t("Its very first answer can take a few minutes, because your graphics card is prepared for it once.")}</p>{/if}
         {#if asking}
-          <p>Remove {about.name}? Your models stay. Your system asks for your password.</p>
+          <p>{t("Remove {name}? Your models stay. Your system asks for your password.", { name: about.name })}</p>
           <div class="row">
-            <button class="button" onclick={() => (asking = false)}>Keep It</button>
-            <button class="button risky" onclick={remove}>Remove {about.name}</button>
+            <button class="button" onclick={() => (asking = false)}>{t("Keep It")}</button>
+            <button class="button risky" onclick={remove}>{t("Remove {name}", { name: about.name })}</button>
           </div>
         {:else}<div class="row">
-          {#if tune}<button class="button" onclick={tune}>Advanced Options</button>{/if}
-          <button class="button" onclick={() => (asking = true)}>Remove {about.name}…</button></div>{/if}
+          {#if tune}<button class="button" onclick={tune}>{t("Advanced Options")}</button>{/if}
+          <button class="button" onclick={() => (asking = true)}>{t("Remove {name}…", { name: about.name })}</button></div>{/if}
       {/if}
     {/if}
   </div>

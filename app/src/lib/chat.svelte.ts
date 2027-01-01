@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { real } from "./computer";
 import { backend as engines, type EngineId } from "./engines";
+import { t } from "./language.svelte";
 import { sampleChats } from "./sample";
 
 // These mirror `app/src-tauri/src/chat.rs` and `crates/chats/src/lib.rs`.
@@ -254,7 +255,7 @@ export function sample(): Backend {
       return find(id);
     },
     answer: async (id) => {
-      push(id, { role: "assistant", text: "This is only a design preview, so no AI is answering. Chatting works in the desktop app." });
+      push(id, { role: "assistant", text: t("This is only a design preview, so no AI is answering. Chatting works in the desktop app.") });
       return { chat: find(id), cut_off: false, shortened: false };
     },
     rename: async (id, name) => { all = all.map((one) => (one.id === id ? { ...one, name } : one)); },

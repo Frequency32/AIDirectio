@@ -1,5 +1,6 @@
 // Made-up data for the design preview. Each part is replaced by the real thing in its own build step.
 import type { Chat } from "./chat.svelte";
+import { w } from "./language.svelte";
 import type { Report } from "./computer";
 
 export type Tone = "private" | "look" | "exposed";
@@ -10,24 +11,24 @@ const stopped: Report["card"] = { ...card, memory_mib: null, driver_version: nul
 
 /** One made-up report for each result of the computer check. The browser preview and the tests use them. */
 export const reports: { name: string; report: Report }[] = [
-  { name: "Ready", report: { system, card, driver: "ready", guide: null } },
-  { name: "No Driver", report: { system, card: stopped, driver: "missing", guide: "fedora-driver" } },
-  { name: "Restart Needed", report: { system, card, driver: "restart", guide: null } },
-  { name: "Secure Boot", report: { system, card: stopped, driver: "blocked", guide: "fedora-secure-boot" } },
-  { name: "Other Kernel", report: { system, card: stopped, driver: "other-kernel", guide: "fedora-driver" } },
-  { name: "Not Running", report: { system, card: stopped, driver: "not-running", guide: "fedora-driver" } },
-  { name: "Part Missing", report: { system, card: { ...card, memory_mib: null }, driver: "incomplete", guide: "fedora-driver" } },
-  { name: "Old Driver", report: { system, card: { ...card, driver_version: "545.29.06" }, driver: "outdated", guide: "fedora-driver" } },
-  { name: "No Answer", report: { system, card: { ...card, memory_mib: null }, driver: "silent", guide: "fedora-driver" } },
-  { name: "Old Card", report: { system, card: { ...stopped, name: "NVIDIA GeForce GTX 680", generation: "too-old" }, driver: "card-too-old", guide: null } },
-  { name: "No NVIDIA Card", report: { system, card: null, driver: "no-card", guide: null } },
+  { name: w("Ready"), report: { system, card, driver: "ready", guide: null } },
+  { name: w("No Driver"), report: { system, card: stopped, driver: "missing", guide: "fedora-driver" } },
+  { name: w("Restart Needed"), report: { system, card, driver: "restart", guide: null } },
+  { name: w("Secure Boot"), report: { system, card: stopped, driver: "blocked", guide: "fedora-secure-boot" } },
+  { name: w("Other Kernel"), report: { system, card: stopped, driver: "other-kernel", guide: "fedora-driver" } },
+  { name: w("Not Running"), report: { system, card: stopped, driver: "not-running", guide: "fedora-driver" } },
+  { name: w("Part Missing"), report: { system, card: { ...card, memory_mib: null }, driver: "incomplete", guide: "fedora-driver" } },
+  { name: w("Old Driver"), report: { system, card: { ...card, driver_version: "545.29.06" }, driver: "outdated", guide: "fedora-driver" } },
+  { name: w("No Answer"), report: { system, card: { ...card, memory_mib: null }, driver: "silent", guide: "fedora-driver" } },
+  { name: w("Old Card"), report: { system, card: { ...stopped, name: "NVIDIA GeForce GTX 680", generation: "too-old" }, driver: "card-too-old", guide: null } },
+  { name: w("No NVIDIA Card"), report: { system, card: null, driver: "no-card", guide: null } },
 ];
 
-export type Model = { id: string; name: string; good: string; size: string; fit: Tone; fitText: string; installed: boolean };
+export type Model = { id: string; name: string; good: string; size: number; fit: Tone; fitText: string; installed: boolean };
 export const models: Model[] = [
-  { id: "a", name: "Everyday 8B", good: "Questions, writing and summaries", size: "5.2 GB", fit: "private", fitText: "Fits your card", installed: true },
-  { id: "b", name: "Light 4B", good: "Quick answers, uses little memory", size: "3.3 GB", fit: "private", fitText: "Fits with room to spare", installed: true },
-  { id: "c", name: "Deep 14B", good: "Harder questions and longer reasoning", size: "9.3 GB", fit: "look", fitText: "Slow: too big for your card alone", installed: false },
+  { id: "a", name: "Everyday 8B", good: w("Questions, writing and summaries"), size: 5.2e9, fit: "private", fitText: w("Fits your card"), installed: true },
+  { id: "b", name: "Light 4B", good: w("Quick answers, uses little memory"), size: 3.3e9, fit: "private", fitText: w("Fits with room to spare"), installed: true },
+  { id: "c", name: "Deep 14B", good: w("Harder questions and longer reasoning"), size: 9.3e9, fit: "look", fitText: w("Slow: too big for your card alone"), installed: false },
 ];
 
 

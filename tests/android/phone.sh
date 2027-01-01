@@ -32,9 +32,29 @@ down() { local _; for _ in 1 2 3; do adb shell input swipe 540 1700 540 500 200;
 vpns() { adb shell dumpsys connectivity | grep 'NetworkAgentInfo{' | grep -c 'Transports: [A-Z|]*VPN'; }
 
 mkdir -p /work/shots; adb shell settings put system screen_off_timeout 1800000
+# What a text is in a language. Latin America has only what differs from Spain.
+said() {
+  local f; case $1 in en) f=;; es-ES) f=-es;; es-419) f=-b+es+419;; pt-BR) f=-pt-rBR;; pt-PT) f=-pt;; zh-*) f=-b+zh+${1#*-};; *) f=-$1;; esac
+  local t; t=$(sed -n "s|.*name=\"$2\">\(.*\)</string>|\1|p" "/res/values$f/strings.xml"); [ -n "$t" ] || [ "$1" != es-419 ] || t=$(said es-ES "$2"); echo "$t"
+}
+if [ "${LANGUAGES:-}" = phone ]; then
+  for one in de-AT:de es-ES:es-ES es-MX:es-419 fr-CA:fr pt-PT:pt-PT pt-BR:pt-BR zh-CN:zh-Hans zh-TW:zh-Hant ja-JP:en; do
+    adb shell "setprop persist.sys.locale ${one%:*}; setprop sys.boot_completed 0; setprop ctl.restart zygote"; sleep 4
+    for _ in $(seq 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 1; done; sleep 2
+    adb shell wm dismiss-keyguard; go; sees "a phone in ${one%:*} gets ${one#*:}" "text=\"$(said "${one#*:}" no_lock)\"" 25; shot "50-${one%:*}"
+  done
+  check "never crashed" "$(adb logcat -d | grep -A2 'FATAL EXCEPTION' | grep -c $P)" 0
+  exit $bad
+fi
 go; sees "wants a screen lock" "Set a Screen Lock First"
 adb shell locksettings set-pin 1234 >/dev/null; adb shell am force-stop $P; go
-sees "welcomes" "Get Started"; [ -n "${NEWS:-}" ] || sees "says what it belongs to" "The Android App for AIDirectio" 3; shot 1-welcome; tap "Get Started"
+sees "welcomes" "Get Started"; [ -n "${NEWS:-}" ] || sees "says what it belongs to" "The Android App for AIDirectio" 3; shot 1-welcome
+if [ "${LANGUAGES:-}" = app ]; then
+  tap "Language: English"; sleep 2; words >/dev/null; shot 1b-list; tap "Français"; sees "the first page has the list too" "$(said fr get_started)" 8; shot 1c-french
+  tap "Langue: Français"; sleep 2; words >/dev/null; tap "$(said fr language_system)\""; sees "and the way back" "Get Started" 8
+  [ $bad = 0 ] || exit 1
+fi
+tap "Get Started"
 sees "asks to sign in" "Sign In to Tailscale"; shot 2-sign-in; tap "Open Tailscale"
 for _ in $(seq 40); do
   id=$(adb shell dumpsys activity activities | grep -oE 'http://hs:8080/[^ ]*hskey[^ ]*' | head -1 | sed 's|.*/||' | tr -d '\r'); [ -n "$id" ] && break; sleep 0.5
@@ -73,6 +93,36 @@ if [ -n "${NEWS:-}" ]; then
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
   exit $bad
 fi
+if [ "${LANGUAGES:-}" = app ]; then
+  chosen() { adb shell cmd locale get-app-locales $P --user 0 | grep -oE '\[.*\]'; }
+  now=en
+  pick() { tap "$(said $now language)\""; sleep 2; words >/dev/null; [ -z "${2:-}" ] || shot "$2"; tap "$(sed 's/[()]/\\&/g' <<<"$1")\""; sleep 3; }
+  words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap 'Settings"'; sleep 2; words >/dev/null
+  while read -r tag name <&3; do
+    [[ " ${ONLY:-$tag} " = *" $tag "* ]] || continue
+    pick "$name" "51-list-$now"; now=$tag
+    sees "changes to $name at once" "text=\"$(said $tag appearance)\"" 8; check "Android knows it" "$(chosen)" "[$tag]"; shot "52-$tag-settings"
+    down; shot "53-$tag-system"; words >/dev/null; for _ in 1 2 3; do adb shell input swipe 540 500 540 1700 200; done; sleep 1
+    adb shell input keyevent 4; sleep 2; sees "the chat too" "$(said $tag write)" 5; shot "54-$tag-chat"
+    words >/dev/null; tap "$(said $tag connection)"; sleep 4; shot "55-$tag-connection"; adb shell input keyevent 4; sleep 1
+    words >/dev/null; tap "$(said $tag chats)\""; sleep 2; words >/dev/null; tap "$(said $tag settings)\""; sleep 2; words >/dev/null
+  done 3<<'L'
+de Deutsch
+es-ES Español (España)
+es-419 Español (Latinoamérica)
+fr Français
+pt-BR Português (Brasil)
+pt-PT Português (Portugal)
+zh-Hans 简体中文
+zh-Hant 繁體中文
+L
+  down; words >/dev/null; tap "$(said $now device_open)\""; sees "Device Info too" "$(said $now fit_some)" 15; shot 56-device; adb shell input keyevent 4; sleep 2; words >/dev/null
+  adb shell am force-stop $P; go; sees "is kept after a restart" "$(said $now locked)\|$(said $now unlock)" 20; sleep 2; shot 57-locked; pin; sees "and in the chat" "$(said $now write)" 60
+  words >/dev/null; tap "$(said $now chats)\""; sleep 2; words >/dev/null; tap "$(said $now settings)\""; sleep 2; words >/dev/null
+  pick "$(said $now language_system)" 58-list; sees "goes back to the phone's language" 'text="Appearance"' 8; check "and Android forgets it" "$(chosen)" "[]"
+  check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
+  exit $bad
+fi
 if [ -n "${SETTINGS:-}" ]; then
   menu() { words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap Settings; sleep 2; words >/dev/null; }
   kept() { adb shell cat $D/shared_prefs/$1.xml | grep -c "$2"; }
@@ -83,7 +133,7 @@ if [ -n "${SETTINGS:-}" ]; then
   words >/dev/null; tap "Material You"; sleep 2; shot 42-dark-wallpaper; words >/dev/null; tap "Material You"; sleep 1
   words >/dev/null; tap 'Light"'; sleep 1; words >/dev/null; tap 'System"'; sleep 1
   check "goes back to the phone's own theme" "$(kept app '"theme"></string>\|"theme" />')" 1
-  words >/dev/null; tap 'This Phone"'; sees "looks at the phone" "This is an estimate" 15; shot 43-device
+  down; words >/dev/null; tap 'This Phone"'; sees "looks at the phone" "This is an estimate" 15; shot 43-device
   sees "knows the memory" "Memory (RAM)\|Cores" 3; down; sleep 1; shot 44-device; words >/dev/null; tap "Copy Report"; sees "copies the report" 'Copied"' 5
   check "has no ID in it" "$(words | grep -ciE 'serial: |imei|android id')" 0
   adb shell input keyevent 4; sleep 2; sees "goes back to the settings" "Material You"

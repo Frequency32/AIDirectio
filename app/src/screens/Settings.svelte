@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { say, t, w } from "../lib/language.svelte";
   import { session } from "../lib/chat.svelte";
   import Notice from "../lib/Notice.svelte";
   import { look as kept, useLook, type Look } from "../lib/look";
@@ -7,8 +8,9 @@
   import { explainProblem } from "../lib/ollama";
   import { invoke } from "@tauri-apps/api/core";
   import { updates } from "../lib/updates.svelte";
+  import Language from "../lib/Language.svelte";
   import Log from "../lib/Log.svelte";
-  const styles = [["", "Same as system"], ["light", "Light"], ["dark", "Dark"]] as const;
+  const styles = [["", w("Same as system")], ["light", w("Light")], ["dark", w("Dark")]] as const;
   let look = $state<Look>(kept());
   let word = $state("");
   let asking = $state(false);
@@ -25,6 +27,7 @@
   let version = $state("");
   let checking = $state(false);
   let checked = $state(false);
+  let answer = $state<HTMLElement>();
   let log = $state(false);
   onMount(async () => {
     if (!real) return;
@@ -42,7 +45,7 @@
       refused = unsaved;
     });
   }
-  const unsaved: [string, string] = ["That Couldn't Be Saved", "Your disk may be full or not writable. Free some space, then try again."];
+  const unsaved: [string, string] = [w("That Couldn't Be Saved"), w("Your disk may be full or not writable. Free some space, then try again.")];
   async function changeClosing() {
     refused = undefined;
     if (real) await invoke("exit_after_closing", { yes: after === "exit" }).catch(() => {
@@ -62,7 +65,7 @@
       await invoke("restart_app");
     } catch (error) {
       // What needs the password comes first.
-      stuck = error === "no-password" ? ["Your Password Is Needed", "The password window was closed, or the password wasn't accepted. Nothing was deleted."] : explainProblem(error);
+      stuck = error === "no-password" ? [t("Your Password Is Needed"), t("The password window was closed, or the password wasn't accepted. Nothing was deleted.")] : explainProblem(error);
       deleting = "";
       await tick();
       if (field) ready(field);
@@ -79,13 +82,16 @@
     await updates.ask(true, true);
     checking = false;
     checked = true;
+    // It may be below the edge of the window.
+    await tick();
+    answer?.scrollIntoView?.({ block: "nearest" });
   }
   const answers = {
-    current: "You have the newest version.",
-    nothing: "You have the newest version.",
-    off: "You have the newest version.",
-    "by-hand": "This AIDirectio wasn't installed from a package, so it can't be updated here.",
-    unknown: "GitHub couldn't be reached. Check your internet connection, then try again.",
+    current: w("You have the newest version."),
+    nothing: w("You have the newest version."),
+    off: w("You have the newest version."),
+    "by-hand": w("This AIDirectio wasn't installed from a package, so it can't be updated here."),
+    unknown: w("GitHub couldn't be reached. Check your internet connection, then try again."),
   };
   async function deleteChats() {
     chats = "deleting";
@@ -107,72 +113,76 @@
 </script>
 
 <div class="stack wide arrive">
-  <h1>Settings</h1>
+  <h1>{t("Settings")}</h1>
   <section class="card stack">
-    <h2>Appearance</h2>
+    <h2>{t("Appearance")}</h2>
     <div class="looks">
       {#each styles as [value, name]}
-        <label class="look-card"><span class={["sample", value]} aria-hidden="true"><i></i><b></b></span><span class="row"><input type="radio" name="look" {value} bind:group={look} /> {name}</span></label>
+        <label class="look-card"><span class={["sample", value]} aria-hidden="true"><i></i><b></b></span><span class="row"><input type="radio" name="look" {value} bind:group={look} /> {t(name)}</span></label>
       {/each}
     </div>
   </section>
   <section class="card stack">
-    <h2>Running</h2>
-    <label class="row"><input type="checkbox" bind:checked={early} onchange={changeStart} /> Start AIDirectio when I log in</label>
-    <p class="small soft">{icon ? "Only its icon is then in the task bar" : "Its window then waits in the task bar"}, and your devices can see saved chats without you opening it.</p>
-    {#if refused}<Notice tone="look" title={refused[0]} text={refused[1]} />{/if}
+    <h2>{t("Language")}</h2>
+    <Language />
+  </section>
+  <section class="card stack">
+    <h2>{t("Running")}</h2>
+    <label class="row"><input type="checkbox" bind:checked={early} onchange={changeStart} /> {t("Start AIDirectio when I log in")}</label>
+    <p class="small soft">{say(icon ? t("Only its icon is then in the task bar.") : t("Its window then waits in the task bar."), t("Your devices can see saved chats without you opening it."))}</p>
+    {#if refused}<Notice tone="look" title={t(refused[0])} text={t(refused[1])} />{/if}
     <fieldset class="stack tight">
-      <legend>When I Close the Window</legend>
-      <label class="choice"><input type="radio" name="after" value="stay" bind:group={after} onchange={changeClosing} /><span><b>Minimize to Task Bar</b><span class="small soft">AIDirectio goes on, and your devices can use it. {icon ? "Click its icon in the task bar to open the window again." : "Your desktop doesn't show icons of running programs, so the window is minimized instead."}</span></span></label>
-      <label class="choice"><input type="radio" name="after" value="exit" bind:group={after} onchange={changeClosing} /><span><b>Exit the Program</b><span class="small soft">The engines and all services stop. Your devices can't chat until you open AIDirectio again, even after a restart. Tailscale goes on.</span></span></label>
+      <legend>{t("When I Close the Window")}</legend>
+      <label class="choice"><input type="radio" name="after" value="stay" bind:group={after} onchange={changeClosing} /><span><b>{t("Minimize to Task Bar")}</b><span class="small soft">{say(t("AIDirectio goes on, and your devices can use it."), icon ? t("Click its icon in the task bar to open the window again.") : t("Your desktop doesn't show icons of running programs, so the window is minimized instead."))}</span></span></label>
+      <label class="choice"><input type="radio" name="after" value="exit" bind:group={after} onchange={changeClosing} /><span><b>{t("Exit the Program")}</b><span class="small soft">{t("The engines and all services stop. Your devices can't chat until you open AIDirectio again, even after a restart. Tailscale goes on.")}</span></span></label>
     </fieldset>
-    <div><button class="button" onclick={() => { if (real) void invoke("exit_program"); }}>Exit the Program</button></div>
+    <div><button class="button" onclick={() => { if (real) void invoke("exit_program"); }}>{t("Exit the Program")}</button></div>
   </section>
   <section class="card stack">
-    <h2>Updates</h2>
+    <h2>{t("Updates")}</h2>
     <div class="row between">
-      <p>{version ? `You have AIDirectio ${version}.` : "Is there a newer AIDirectio?"}</p>
-      <button class="button" disabled={checking || !!updates.working} onclick={check}>{checking ? "Asking GitHub…" : "Check for Updates"}</button>
+      <p>{version ? t("You have AIDirectio {version}.", { version }) : t("Is there a newer AIDirectio?")}</p>
+      <button class="button" disabled={checking || !!updates.working} onclick={check}>{checking ? t("Asking GitHub…") : t("Check for Updates")}</button>
     </div>
-    <div aria-live="polite">
+    <div aria-live="polite" class="answer" bind:this={answer}>
       {#if checked && updates.news.state === "new"}
-        <div class="row between"><p><strong>AIDirectio {updates.news.version} Is Ready.</strong> It's signed by its maker.</p><button class="button main" disabled={!!updates.working || !!session.live} onclick={() => updates.renew()}>Update</button></div>
-      {:else if checked}<p>{answers[updates.news.state as keyof typeof answers]}</p>{/if}
+        <div class="row between"><p><strong>{t("AIDirectio {version} Is Ready.", { version: updates.news.version })}</strong> {t("It's signed by its maker.")}</p><button class="button main" disabled={!!updates.working || !!session.live} onclick={() => updates.renew()}>{t("Update")}</button></div>
+      {:else if checked}<p>{t(answers[updates.news.state as keyof typeof answers] ?? "")}</p>{/if}
     </div>
-    <label class="row"><input type="checkbox" bind:checked={looks} onchange={change} /> Tell me about new versions of AIDirectio</label>
-    <p class="small soft">Once a day, AIDirectio asks GitHub for its newest version. GitHub sees this computer's internet address, as every website does, and nothing about you or your chats. New versions of the engines come with it.</p>
+    <label class="row"><input type="checkbox" bind:checked={looks} onchange={change} /> {t("Tell me about new versions of AIDirectio")}</label>
+    <p class="small soft">{t("Once a day, AIDirectio asks GitHub for its newest version. GitHub sees this computer's internet address, as every website does, and nothing about you or your chats. New versions of the engines come with it.")}</p>
   </section>
   <section class="card stack">
-    <h2>Help</h2>
-    <p>If something doesn't work, the log helps to find out why. It holds no chats, keys or passwords, and names and internet addresses are taken out. It stays on this computer unless you give it to somebody.</p>
-    <div><button class="button" onclick={() => (log = true)}>Show Log</button></div>
+    <h2>{t("Help")}</h2>
+    <p>{t("If something doesn't work, the log helps to find out why. It holds no chats, keys or passwords, and names and internet addresses are taken out. It stays on this computer unless you give it to somebody.")}</p>
+    <div><button class="button" onclick={() => (log = true)}>{t("Show Log")}</button></div>
   </section>
   <section class="card stack">
-    <h2>Chats</h2>
-    <p>Your chats are encrypted on this computer. The key is in your system's password store.</p>
+    <h2>{t("Chats")}</h2>
+    <p>{t("Your chats are encrypted on this computer. The key is in your system's password store.")}</p>
     {#if problem}<Notice tone="look" title={problem[0]} text={problem[1]} />{/if}
     {#if chats === "deleted"}
-      <p>All chats and their key are deleted.</p>
+      <p>{t("All chats and their key are deleted.")}</p>
     {:else if chats}
-      <p>This deletes every chat and the key. Copies in your backups can't be opened afterwards, unless the password store is in the backup too. It can't be undone.</p>
-      <div class="row"><button class="button" disabled={chats === "deleting"} onclick={() => (chats = "")}>Keep My Chats</button><button class="button risky" disabled={chats === "deleting"} onclick={deleteChats}>Delete All Chats</button></div>
+      <p>{t("This deletes every chat and the key. Copies in your backups can't be opened afterwards, unless the password store is in the backup too. It can't be undone.")}</p>
+      <div class="row"><button class="button" disabled={chats === "deleting"} onclick={() => (chats = "")}>{t("Keep My Chats")}</button><button class="button risky" disabled={chats === "deleting"} onclick={deleteChats}>{t("Delete All Chats")}</button></div>
     {:else}
-      <div><button class="button risky" onclick={() => (chats = "asking")}>Delete All Chats…</button></div>
+      <div><button class="button risky" onclick={() => (chats = "asking")}>{t("Delete All Chats…")}</button></div>
     {/if}
   </section>
   <section class="card stack">
-    <h2>Delete Everything</h2>
+    <h2>{t("Delete Everything")}</h2>
     {#if stuck}<Notice tone="look" title={stuck[0]} text={stuck[1]} />{/if}
     {#if deleting === "deleted"}
-      <p>{real ? "Everything is deleted. AIDirectio starts anew." : "In the real app, your chats, models, device access and settings would now be gone."}</p>
+      <p>{real ? t("Everything is deleted. AIDirectio starts anew.") : t("In the real app, your chats, models, device access and settings would now be gone.")}</p>
     {:else if asking}
-      <p>This deletes all chats and their key, the engines, all models, device access and settings from this computer. It can't be undone. Your system asks for your password.</p>
-      <p class="small soft">Tailscale stays, and you can remove it under Away from Home. AIDirectio itself stays too, and starts anew afterwards.</p>
-      <label class="stack tight">Type DELETE to confirm <input class="field" bind:value={word} bind:this={field} {@attach ready} disabled={!!deleting} autocomplete="off" /></label>
-      <div class="row"><button class="button" disabled={!!deleting} onclick={() => { asking = false; word = ""; stuck = undefined; }}>Cancel</button><button class="button risky" disabled={word !== "DELETE" || !!deleting} onclick={deleteEverything}>{deleting ? "Deleting…" : "Delete Everything"}</button></div>
+      <p>{t("This deletes all chats and their key, the engines, all models, device access and settings from this computer. It can't be undone. Your system asks for your password.")}</p>
+      <p class="small soft">{t("Tailscale stays, and you can remove it under Away from Home. AIDirectio itself stays too, and starts anew afterwards.")}</p>
+      <label class="stack tight">{t("Type {word} to confirm", { word: t("DELETE") })} <input class="field" bind:value={word} bind:this={field} {@attach ready} disabled={!!deleting} autocomplete="off" /></label>
+      <div class="row"><button class="button" disabled={!!deleting} onclick={() => { asking = false; word = ""; stuck = undefined; }}>{t("Cancel")}</button><button class="button risky" disabled={word !== t("DELETE") || !!deleting} onclick={deleteEverything}>{deleting ? t("Deleting…") : t("Delete Everything")}</button></div>
     {:else}
-      <p>Remove all chats, engines, models, device access and settings from this computer.</p>
-      <div><button class="button risky" onclick={() => (asking = true)}>Delete Everything…</button></div>
+      <p>{t("Remove all chats, engines, models, device access and settings from this computer.")}</p>
+      <div><button class="button risky" onclick={() => (asking = true)}>{t("Delete Everything…")}</button></div>
     {/if}
   </section>
 </div>
@@ -186,6 +196,7 @@
   legend { padding: 0 0 0.5rem; font-weight: 600; }
   .choice { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.875rem 1rem; border: 1px solid var(--line); border-radius: 1.125rem; background: var(--raised); cursor: pointer; }
   .choice:hover { border-color: var(--edge); }
+  .answer { scroll-margin: 1rem; }
   .choice:has(:checked) { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
   .choice input { flex: none; margin-top: 0.125rem; }
   .choice b { display: block; font-weight: 600; }

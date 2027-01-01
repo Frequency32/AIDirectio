@@ -78,7 +78,7 @@ impl Installer {
         }
         if after != before {
             self.write(HOSTS, after.as_bytes(), 0o644)?;
-            (self.run)("restorecon", &["-F", &path.to_string_lossy()]);
+            self.attempt("restorecon", &["-F", &path.to_string_lossy()]);
         }
         Ok(())
     }
@@ -152,7 +152,7 @@ impl Installer {
         )?;
         let labels = [RULE, RULE_FIRST, &format!("{UNITS}/{SOCKET}")].map(|path| self.at(path));
         for path in labels {
-            (self.run)("restorecon", &["-F", &path.to_string_lossy()]);
+            self.attempt("restorecon", &["-F", &path.to_string_lossy()]);
         }
         self.must("nft", &["-f", &self.at(RULE).to_string_lossy()])?;
         self.must("systemctl", &["daemon-reload"])?;
@@ -180,9 +180,9 @@ impl Installer {
             return Ok(());
         }
         if self.at(PROGRAM).exists() {
-            (self.run)("systemctl", &["start", "tailscaled.service"]);
+            self.attempt("systemctl", &["start", "tailscaled.service"]);
         }
-        if self.at(PROGRAM).exists() && !(self.run)("tailscale", &["set", "--shields-up"]) {
+        if self.at(PROGRAM).exists() && !self.attempt("tailscale", &["set", "--shields-up"]) {
             // Then the rule has to stay, and only the page goes.
             self.close_page()?;
             return Err(Problem::Step("Tailscale didn't answer.".into()));
@@ -191,14 +191,14 @@ impl Installer {
         self.know_own_name(false)?;
         delete(&self.at(RULE_FIRST))?;
         delete(self.at(RULE).parent().expect("it has a folder"))?;
-        (self.run)("systemctl", &["daemon-reload"]);
-        (self.run)("nft", &["delete", "table", "inet", "aidirectio"]);
+        self.attempt("systemctl", &["daemon-reload"]);
+        self.attempt("nft", &["delete", "table", "inet", "aidirectio"]);
         Ok(())
     }
 
     fn close_page(&self) -> Result<(), Problem> {
-        (self.run)("timeout", &["20", "tailscale", "serve", "--https=443", "off"]);
-        (self.run)("systemctl", &["disable", "--now", SOCKET]);
+        self.attempt("timeout", &["20", "tailscale", "serve", "--https=443", "off"]);
+        self.attempt("systemctl", &["disable", "--now", SOCKET]);
         Ok(delete(&self.at(UNITS).join(SOCKET))?)
     }
 }
@@ -263,7 +263,7 @@ mod tests {
             let computer = computer(&format!("fails-{fails}"));
             let mut installer = computer.installer("");
             installer.network = Box::new(|| NETWORK.into());
-            installer.run = Box::new(move |program, _| program != fails);
+            installer.run = Box::new(move |program, _| (program != fails).then_some(()).ok_or_else(String::new));
             assert!(installer.open_door("home").is_err(), "{fails}");
             assert!(!installer.is_open(), "{fails}");
         }
@@ -271,7 +271,7 @@ mod tests {
         let mut installer = computer.installer("");
         installer.network = Box::new(|| NETWORK.into());
         installer.open_door("home").unwrap();
-        installer.run = Box::new(|program, _| program != "tailscale");
+        installer.run = Box::new(|program, _| (program != "tailscale").then_some(()).ok_or_else(String::new));
         assert!(installer.close_door().is_err());
         assert!(installer.is_open());
         assert!(!computer.root.join(UNITS).join(SOCKET).exists());

@@ -479,7 +479,7 @@ pub fn save_log(app: AppHandle, shown: State<Shown>, problems: bool) -> Result<b
     let dialog = app
         .dialog()
         .file()
-        .set_title("Save the Log")
+        .set_title(crate::language::say("Save the Log"))
         .set_file_name("aidirectio-log.txt");
     let Some(path) = dialog.blocking_save_file().and_then(|path| path.into_path().ok()) else {
         return Ok(false);

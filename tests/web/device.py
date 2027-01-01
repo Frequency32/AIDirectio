@@ -122,7 +122,7 @@ async def everyone(page):
     })()"""))
     check("the page can't call anywhere else", await page.js("fetch('https://example.com/').then(() => false, () => true)"))
     kept = await page.js("""(async () => { await navigator.serviceWorker.ready; const all = []; for (const name of await caches.keys()) for (const one of await (await caches.open(name)).keys()) all.push(new URL(one.url).pathname); return all; })()""")
-    check("the browser keeps the page's files and nothing else", "/" in kept and "/app.js" in kept and len(kept) == 17 and not [one for one in kept if "api" in one], kept)
+    check("the browser keeps the page's files and nothing else", "/" in kept and "/app.js" in kept and len(kept) == 27 and not [one for one in kept if "api" in one], kept)
 
     await page.again()
     await page.wait("Boolean(navigator.serviceWorker.controller && document.querySelector('textarea'))")
@@ -240,6 +240,131 @@ async def chromium(page):
         noise = [one for one in tab.log if not re.search(r"status of (401|403|409)|example\.com|net::ERR_|Failed to load resource", one)]
         check("no errors in the browser", not noise, noise)
 
+LANGUAGES = {"en": "en-GB", "de": "de-AT", "es-ES": "es-ES", "es-419": "es-MX", "fr": "fr-CA", "pt-BR": "pt-BR", "pt-PT": "pt-PT", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW"}
+WIDE = "document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll('button, h1, h2, p, .room, .bar, .write, .talk, .side, .middle, .sheet, .choices')].filter((one) => one.checkVisibility() && !one.matches('.list *') && (one.getBoundingClientRect().right > innerWidth + 1 || (one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== 'inline'))).map((one) => `${one.tagName} ${one.className} ${one.innerText.slice(0, 40)}`).join('; ')"
+SMALL = """[...document.querySelectorAll('button')].filter((one) => one.checkVisibility()).map((one) => [one.ariaLabel || one.innerText, one.getBoundingClientRect()]).filter(([, box]) => box.height < 43.5 || box.width < 43.5).map(([name, box]) => `${name} ${box.width}x${box.height}`)"""
+
+async def languages(page):
+    """Every language: found by itself, picked by hand, and with room for its longer words."""
+    async def fits(what, tab):
+        wrong = await tab.js(WIDE)
+        check(f"{what}: nothing sticks out", not wrong, wrong)
+        tiny = await tab.js(SMALL)
+        check(f"{what}: everything is big enough for a finger", not tiny, tiny)
+
+    async def words(tab, language):
+        """What the page has to say, by its English texts."""
+        load = lambda name: f"import('/languages/{name}.js').then((one) => one.default)"
+        return {} if language == "en" else {**(await tab.js(load("es-ES")) if language == "es-419" else {}), **await tab.js(load(language))}
+
+    find = "[...document.querySelectorAll('.choices button')].find((one) => one.querySelector('[lang=\"%s\"]')).click()"
+    async def begin(tab, language, tag):
+        await tab.size(390, 780, 1, True)
+        await tab.do("Emulation.setUserAgentOverride", userAgent=ANDROID, acceptLanguage=tag)
+        await tab.go(HOME)
+        await tab.wait("Boolean(document.querySelector('h1'))")
+        said = await words(tab, language)
+        t = lambda text: said.get(text, text)
+        check(f"{tag} gets {language}", await tab.js("[document.querySelector('h1').innerText, document.documentElement.lang]") == [t("Add This Device"), language], await tab.text())
+        await tab.picture(f"{language}-1-add")
+        await fits(f"{language}, first page", tab)
+        await tab.press(t("Type the Code"))
+        await fits(f"{language}, typing", tab)
+        await tab.do("Emulation.setUserAgentOverride", userAgent=IPHONE, acceptLanguage=tag)
+        await tab.again()
+        check(f"{language}: the way onto an iPhone's Home Screen, with its sign", await tab.sees(t("Put It on Your Home Screen First")) and await tab.js("Boolean(document.querySelector('.steps li .sign')) && !document.body.innerText.includes('{')"), await tab.text())
+        await tab.picture(f"{language}-2-iphone")
+        await fits(f"{language}, iPhone", tab)
+        for wrong in [one for one in tab.log if "net::ERR_" not in one]:
+            check("no errors in the browser", False, wrong)
+    tabs = [await Chromium.tab(apart=True) for _ in LANGUAGES]
+    await asyncio.gather(*[begin(tab, *one) for tab, one in zip(tabs, LANGUAGES.items())])
+
+    await page.size(390, 780, 1, True)
+    await page.do("Emulation.setUserAgentOverride", userAgent=ANDROID, acceptLanguage="it")
+    await page.go(HOME)
+    check("a language that isn't here gets English", await page.sees("Add This Device") and await page.js("document.documentElement.lang") == "en")
+    await page.press("Language: English")
+    names = await page.js("[...document.querySelectorAll('.choices [lang]')].map((one) => one.lang).filter(Boolean)")
+    check("the list has all of them", names == list(LANGUAGES), names)
+    await page.picture("list")
+    await page.js(find % "de")
+    check("a choice works at once, before the device is added", await page.sees("Dieses Gerät hinzufügen"), await page.text())
+    await page.again()
+    check("and is remembered", await page.sees("Dieses Gerät hinzufügen"), await page.text())
+
+    await page.go(HOME + "#p=" + owner("POST", "/pairing")["secret"])
+    check("the device is added in German", await page.sees("Vergleiche diese Zahl") and await allow(page), await page.text())
+    device = owner("GET", "/devices")[0]
+    check("and tells its name in German", device["name"] == "Android-Handy", device)
+    owner("PUT", f"/devices/{device['id']}/chats", True)
+    await page.again()
+    await page.wait("Boolean(document.querySelector('.write textarea'))")
+    ready = "Boolean(document.querySelector('.go:not(.stop)')) && !document.querySelector('.ready') && document.querySelectorAll('.answer').length === 1"
+    await say(page, "tell me about bread", whole=False)
+    check("it answers", await page.wait(ready, 15), await page.text())
+    await page.js("document.querySelector('.bar .field').click()")
+    await page.js("[...document.querySelectorAll('.choices button')].at(-1).click()")
+    check("another model can be picked from our own list", await page.wait("document.querySelector('.bar .field').innerText === 'other-model' && !document.querySelector('.sheet')"), await page.text())
+    await page.write("textarea", "half a thought")
+
+    async def change(language, was):
+        await page.js("document.querySelector('.bar .round').click()")
+        await page.press(was.get("Language", "Language"))
+        await page.js(find % language)
+        return await page.wait(f"document.documentElement.lang === '{language}' && !document.querySelector('dialog[open]')", 5)
+    was = await words(page, "de")
+    for language in [*list(LANGUAGES)[2:], "en", "de"]:
+        done = await change(language, was)
+        was = await words(page, language)
+        t = lambda text: was.get(text, text)
+        kept = await page.js("[document.querySelectorAll('.answer').length, document.querySelector('textarea').value, document.querySelector('.bar .field').innerText, document.querySelector('.think').innerText]")
+        check(f"{language}: the page changes, and the chat, the draft and the model stay", done and kept == [1, "half a thought", "other-model", t("Think First")], kept)
+        for name, size, letters in [("phone", (390, 780), 16), ("small", (320, 640), 32), ("wide", (1100, 760), 16)]:
+            await page.size(*size, 1, size[0] < 960)
+            await page.do("Page.setFontSizes", fontSizes={"standard": letters})
+            await asyncio.sleep(0.05)
+            await fits(f"{language}, {name}", page)
+            if name == "small" and language in ("de", "pt-PT"):
+                await page.picture(f"{language}-5-small")
+            if size[0] < 960:
+                await page.js("document.querySelector('.bar .round').click()")
+                await fits(f"{language}, {name}, list of chats", page)
+                if name == "phone" or language in ("de", "pt-PT"):
+                    await page.picture(f"{language}-3-chats-{name}")
+                await page.js("document.querySelector('.drawer').close()")
+            elif language in ("pt-PT", "zh-Hant"):
+                await page.picture(f"{language}-4-wide")
+            await page.press(t("This Device")) if name == "wide" else None
+            if name == "wide":
+                await fits(f"{language}, about the device", page)
+                await page.js("document.querySelector('.sheet').close()")
+        await page.size(390, 780, 1, True)
+        await page.do("Page.setFontSizes", fontSizes={"standard": 16})
+
+    await say(page, "long", whole=False)
+    await page.sees("word word")
+    await page.js("document.querySelector('.bar .round').click()")
+    await page.press("Sprache")
+    await page.js(find % "fr")
+    check("while an answer is being written, it says that this has to wait", await page.sees("Gerade wird eine Antwort geschrieben") and await page.js("document.documentElement.lang") == "de", await page.text())
+    await page.picture("wait")
+    await page.js("document.querySelectorAll('dialog[open]').forEach((one) => one.close())")
+    await page.press("Stopp") if await page.js("document.querySelector('.go').ariaLabel === 'Stopp'") else await page.js("document.querySelector('.go').click()")
+    await page.wait("Boolean(document.querySelector('.go:not(.stop)'))")
+
+    await page.wait("Boolean(navigator.serviceWorker.controller)")
+    play("away")
+    await page.again()
+    check("without a connection it speaks the chosen language", await page.sees(was["Your Home Computer Isn't Answering"], 25), await page.text())
+    await page.js("document.querySelector('.speak').click()")
+    await page.js(find % "zh-Hant")
+    check("and can change it even then", await page.sees((await words(page, "zh-Hant"))["Your Home Computer Isn't Answering"]), await page.text())
+    await page.picture("away")
+    play("away", False)
+    noise = [one for one in page.log if not re.search(r"status of (401|403)|net::ERR_", one)]
+    check("no errors in the browser", not noise, noise)
+
 async def main():
     page = await BROWSERS[sys.argv[1]].start()
     for _ in range(100):
@@ -247,7 +372,7 @@ async def main():
             break
         await asyncio.sleep(0.1)
     try:
-        await everyone(page)
+        await (languages if sys.argv[1] == "languages" else everyone)(page)
         if sys.argv[1] == "chromium":
             await chromium(page)
     except Exception as error:

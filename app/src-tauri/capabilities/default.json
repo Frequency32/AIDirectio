@@ -66,6 +66,8 @@
     "allow-starts-at-login",
     "allow-start-at-login",
     "allow-delete-everything",
+    "allow-language",
+    "allow-choose-language",
     "allow-after-closing",
     "allow-exit-after-closing",
     "allow-exit-program",

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AIDIter</string>
+    <string name="app_name" translatable="false">AIDIter</string>
     <string name="made_for">The Android App for AIDirectio</string>
     <string name="welcome_text">Chat with the AI on your computer at home. Only your devices can get in, and nothing you write goes to a company\'s AI.</string>
     <string name="get_started">Get Started</string>
@@ -88,6 +88,8 @@
     <string name="disk_text">Its drive may be full.</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
+    <string name="language">Language</string>
+    <string name="language_system">Same as system</string>
     <string name="appearance">Appearance</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
@@ -201,4 +203,7 @@
     <string name="old_home_text">This app is newer than AIDirectio on your computer and needs something it can\'t do yet. Open AIDirectio there and choose Update.</string>
     <string name="old_app">Update This App First</string>
     <string name="old_app_text">AIDirectio on your computer is newer and no longer understands this version. If no update is offered here, get the newest AIDIter from the page where you downloaded it.</string>
+    <string name="gb">%1$s GB</string>
+    <!-- The language of this file, for numbers and for the names of languages. -->
+    <string name="tag">en</string>
 </resources>

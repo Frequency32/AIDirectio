@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.NumberFormat
 
 private const val PROJECT = "https://github.com/Frequency32/AIDirectio"
 
@@ -75,6 +76,7 @@ fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.set
     val context = LocalContext.current
     var sure by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
+    var speaking by remember { mutableStateOf(false) }
     fun browse(page: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE)) }
 
     Group(R.string.appearance) {
@@ -87,6 +89,7 @@ fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.set
                 }
             }
         }
+        Entry(R.string.language, languageNow(), R.drawable.language) { speaking = true }
         if (hasWallpaperColors) Choice(R.string.wallpaper, R.string.wallpaper_text, brain.wallpaper, change = brain::useWallpaper)
     }
     Group(R.string.privacy) {
@@ -99,7 +102,7 @@ fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.set
         Choice(R.string.verify, about, brain.verify, brain.paired && !brain.changing) { yes -> if (yes) brain.askWho(true) else sure = true }
         if (brain.unchanged.isNotEmpty()) {
             val (title, text) = words(brain.unchanged)
-            Said("${stringResource(title)}. ${stringResource(text)} ${stringResource(if (brain.unchanged in Home.UNSURE) R.string.verify_unsure else R.string.verify_not_changed)}")
+            Said(joined(stringResource(R.string.tag), stringResource(title), stringResource(text), stringResource(if (brain.unchanged in Home.UNSURE) R.string.verify_unsure else R.string.verify_not_changed)))
         }
         if (brain.verify) Entry(R.string.ask_after, stringResource(R.string.ask_after_text), end = { Text(stringResource(after(brain.rest)), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }) { choosing = true }
     }
@@ -134,6 +137,7 @@ fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.set
         dismissButton = { TextButton({ sure = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.verify_off_title)) }, text = { Text(stringResource(R.string.verify_off_text)) },
     )
+    if (speaking) LanguageSheet { speaking = false }
     if (choosing) AlertDialog(
         { choosing = false },
         confirmButton = { TextButton({ choosing = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) } },
@@ -170,7 +174,8 @@ fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) 
     val context = LocalContext.current
     var device by remember { mutableStateOf<Device?>(null) }
     var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { device = withContext(Dispatchers.Default) { lookAt(context) } }
+    val tag = stringResource(R.string.tag)
+    LaunchedEffect(tag) { device = withContext(Dispatchers.Default) { lookAt(context) } }
     val now = device
     if (now == null) {
         Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { LoadingIndicator(); Text(stringResource(R.string.looking)) }
@@ -179,11 +184,11 @@ fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) 
     val fit = now.fit
     val title = stringResource(if (fit.biggest == 0f) R.string.fit_none else R.string.fit_some)
     val text = listOfNotNull(
-        if (fit.biggest == 0f) stringResource(R.string.fit_none_text) else stringResource(R.string.fit_some_text, "${fit.biggest}".removeSuffix(".0"), fit.parameters),
+        if (fit.biggest == 0f) stringResource(R.string.fit_none_text) else stringResource(R.string.fit_some_text, NumberFormat.getInstance(context.spoken()).format(fit.biggest), fit.parameters),
         if (fit.biggest > 0 && fit.slow) stringResource(R.string.fit_slow) else null,
         if (fit.biggest > 0 && fit.full) stringResource(R.string.fit_storage) else null,
         stringResource(R.string.fit_estimate),
-    ).joinToString(" ")
+    ).joinToString(if (tag.startsWith("zh")) "" else " ")
     Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.primaryContainer) {
         Column(Modifier.padding(24.dp), Arrangement.spacedBy(8.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
@@ -201,7 +206,7 @@ fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) 
         Text(stringResource(R.string.copy_text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         FilledTonalButton({
             val report = buildString {
-                append("AIDIter ${BuildConfig.VERSION_NAME}\n$title. $text\n")
+                append("AIDIter ${BuildConfig.VERSION_NAME}\n${joined(tag, title, text)}\n")
                 for ((name, facts) in groups) {
                     append("\n${context.getString(name)}\n")
                     for (fact in facts) append("${context.getString(fact.name)}: ${fact.value}\n")

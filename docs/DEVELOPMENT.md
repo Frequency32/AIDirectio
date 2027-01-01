@@ -41,6 +41,23 @@ This only reads, and needs no desktop libraries:
 
     cargo run -p aidirectio-hardware --example check
 
+## Texts and languages
+English texts stand in the code, wrapped in `t("…")`. The translations are in `app/src/languages`, one file for each
+language, with the English text as the key. `es-419.json` (Latin America) holds only what differs from `es-ES.json`.
+- **A new or changed text:** put it into every file. `npm test` names each one that is missing, left over, or has other
+  `{placeholders}`.
+- **A new language:** a new file, a line in `LANGUAGES` in `app/src/lib/language.svelte.ts`, and one in `FILES` in
+  `app/src-tauri/src/language.rs`. The password question and the menu entry have their own lines in `packages`.
+- **AIDIter** has its texts where Android wants them: `android/app/src/main/res/values` (English) and `values-…`. `values-es`
+  is Spain, `values-b+es+419` what differs in Latin America, `values-pt` Portugal. A new language also needs a line in
+  `Language.kt` and `res/xml/languages.xml`. The build's own tests name what is missing. AIDIter names buttons of the
+  desktop app; `npm test` checks that they are called the same.
+- **The website for devices** has its texts in `crates/gateway/site`, wrapped in `t("…")` as well, and its translations in
+  `languages` there; `es-419.js` again holds only what differs. `npm test` looks at them too. A new language also needs its
+  lines in `language.js` there, and in `SITE` in `crates/gateway/src/phones.rs`. What Apple's menus are called comes from
+  Apple's own help pages in each language.
+- Corrections by people who speak a language well are very welcome, above all for the texts about security.
+
 ## Checks
     cargo test                              # everything except the desktop window
     cd app && npm run check && npm test     # the interface
@@ -48,7 +65,8 @@ This only reads, and needs no desktop libraries:
     tests/android/test.sh                   # the Android app, on a virtual phone; see the file
     tests/release.sh                        # signing, with throwaway keys
     tests/update.sh                         # from one version to the next, in clean systems; see the file
-    tests/web/test.sh                       # the website for devices, in three kinds of browsers; see the file
+    tests/languages.sh                      # the packaged window in every language; see the file
+    tests/web/test.sh                       # the website for devices, in three kinds of browsers and every language; see the file
 
 ## Where things are
 | Folder | What it holds |

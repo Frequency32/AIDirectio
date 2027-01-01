@@ -31,7 +31,7 @@ cp /tmp/trusted.pem /etc/pki/ca-trust/source/anchors/; update-ca-trust
 python3 /home.py & python3 /web/front.py &
 export HOME=/tmp/browser
 case $1 in
-  chromium)
+  chromium|languages)
     # A small picture first; the test puts the real code there before it opens the camera.
     python3 /web/film.py /tmp/film.y4m "nothing yet"
     /usr/lib64/chromium-browser/headless_shell --no-sandbox --disable-gpu --remote-debugging-port=9222 --remote-allow-origins='*' --ignore-certificate-errors \

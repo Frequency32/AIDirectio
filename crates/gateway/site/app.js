@@ -2,33 +2,36 @@
 // here: no build step, nothing from elsewhere. Chats are only in memory here; saved ones stay on the computer at home.
 import { ask, forget, installed, listen, load, pair, Problem, send, word } from "./home.js";
 import { byHand, findCode, goOnHere } from "./pair.js";
-import { button, house, main, make, message, round, sheet, show, sign } from "./parts.js";
+import { beginLanguage, joined, t, w } from "./language.js";
+import { languageButton, pickLanguage } from "./languages.js";
+import { button, house, main, make, message, pick, round, sheet, show, sign } from "./parts.js";
 
 const WORDS = {
-  "code-over": ["This Code No Longer Works", "On your computer, choose Add a Device again and use the new code."],
-  "code-used": ["Another Device Used This Code", "If that wasn't you, refuse it on your computer. Then make a new code."],
-  refused: ["Your Computer Said No", "This device wasn't added."],
-  "not-paired": ["This Device Isn't Added", "It was removed, or this browser forgot it. You can add it again."],
-  "chat-busy": ["Your AI Is Busy", "It's answering someone else. Try again in a moment."],
-  "message-too-long": ["That's Too Long", "Send a shorter message or start a new chat."],
-  "answer-broke": ["The Answer Broke Off", "Try again."],
-  "engine-away": ["Your AI Isn't Answering", "Check on your computer whether it's running."],
-  "model-not-starting": ["The Model Didn't Start", "Choose another model, or try again."],
-  "chat-gone": ["This Chat Is Gone", "It was deleted on your computer. Start a new chat."],
-  "chat-unreadable": ["This Chat Can't Be Opened", "Its file on your computer is damaged or was changed."],
-  "chat-disk": ["Your Computer Couldn't Save That", "Its drive may be full."],
-  "no-model": ["No Model Yet", "Add a model on your computer first."],
-  away: ["Your Home Computer Isn't Answering", "Check that Tailscale is connected on this device, that your computer is switched on, and that AIDirectio is running there."],
-  old: ["This Browser Is Too Old", "Update it, then open this page again."],
-  failed: ["That Didn't Work", "Try again."],
+  "code-over": [w("This Code No Longer Works"), w("On your computer, choose Add a Device again and use the new code.")],
+  "code-used": [w("Another Device Used This Code"), w("If that wasn't you, refuse it on your computer. Then make a new code.")],
+  refused: [w("Your Computer Said No"), w("This device wasn't added.")],
+  "not-paired": [w("This Device Isn't Added"), w("It was removed, or this browser forgot it. You can add it again.")],
+  "chat-busy": [w("Your AI Is Busy"), w("It's answering someone else. Try again in a moment.")],
+  "message-too-long": [w("That's Too Long"), w("Send a shorter message or start a new chat.")],
+  "answer-broke": [w("The Answer Broke Off"), w("Try again.")],
+  "engine-away": [w("Your AI Isn't Answering"), w("Check on your computer whether it's running.")],
+  "model-not-starting": [w("The Model Didn't Start"), w("Choose another model, or try again.")],
+  "chat-gone": [w("This Chat Is Gone"), w("It was deleted on your computer. Start a new chat.")],
+  "chat-unreadable": [w("This Chat Can't Be Opened"), w("Its file on your computer is damaged or was changed.")],
+  "chat-disk": [w("Your Computer Couldn't Save That"), w("Its drive may be full.")],
+  "no-model": [w("No Model Yet"), w("Add a model on your computer first.")],
+  away: [w("Your Home Computer Isn't Answering"), w("Check that Tailscale is connected on this device, that your computer is switched on, and that AIDirectio is running there.")],
+  old: [w("This Browser Is Too Old"), w("Update it, then open this page again.")],
+  failed: [w("That Didn't Work"), w("Try again.")],
 };
-const words = (error) => WORDS[word(error)] ?? WORDS.failed;
+const say = (what) => (WORDS[what] ?? WORDS.failed).map((text) => t(text));
+const words = (error) => say(word(error));
 /** With these, a device can still chat. */
 const NOT_SAVED = {
-  "chats-not-allowed": "Chats aren't being saved. To change that, open Devices on your computer and allow this device to see saved chats.",
-  "chats-away": "Chats aren't being saved, because AIDirectio isn't open on your computer.",
+  "chats-not-allowed": w("Chats aren't being saved. To change that, open Devices on your computer and allow this device to see saved chats."),
+  "chats-away": w("Chats aren't being saved, because AIDirectio isn't open on your computer."),
 };
-for (const one of ["no-password-store", "password-store-locked", "chat-key-missing", "failed"]) NOT_SAVED[one] = "Chats aren't being saved, because your computer can't open them right now. Look at AIDirectio there.";
+for (const one of ["no-password-store", "password-store-locked", "chat-key-missing", "failed"]) NOT_SAVED[one] = w("Chats aren't being saved, because your computer can't open them right now. Look at AIDirectio there.");
 
 /** Understands blocks between ``` and **bold**. */
 export function format(answer) {
@@ -51,7 +54,7 @@ addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); off
 addEventListener("appinstalled", () => { offer = undefined; offered(); });
 
 async function install() {
-  if (!offer) return sheet("Install the App", (close) => [byHand(), make("p", { className: "soft" }, "The app has its own keys, so add it as a new device once it's open. You can then remove this browser under Devices on your computer."), main("Done", close)]);
+  if (!offer) return sheet(t("Install the App"), (close) => [byHand(), make("p", { className: "soft" }, t("The app has its own keys, so add it as a new device once it's open. You can then remove this browser under Devices on your computer.")), main(t("Done"), close)]);
   const asked = offer;
   // It can be used only once.
   offer = undefined;
@@ -96,8 +99,9 @@ function fitKeyboard() {
 
 const wide = matchMedia("(min-width: 60rem)");
 
-async function chat(device) {
-  const models = await (await ask(device, "/api/models")).json();
+/** `before` is what was on the screen, if only the language changes. */
+async function chat(device, before) {
+  const models = before?.models ?? (await (await ask(device, "/api/models")).json());
   if (!models.length) throw new Problem("no-model");
 
   let said = [];
@@ -109,43 +113,60 @@ async function chat(device) {
   let answering = Promise.resolve();
   let chats = [];
   let looking = 0;
+  /** Why chats can't be saved now, or nothing. */
+  let reason = "";
 
   // ---- What is on the screen.
-  const choice = make("select", { className: "field", ariaLabel: "Model" }, ...models.map((one, place) => make("option", { value: place }, one.title)));
+  let model = before?.model ?? 0;
+  const choice = make("button", { type: "button", className: "field", disabled: models.length < 2, onclick: () => pick(t("Model"), models.map((one, value) => ({ value, name: one.title })), model, use) }, make("span"), models.length > 1 && sign("open"));
+  function use(next) {
+    model = next;
+    choice.firstChild.textContent = models[next].title;
+    choice.ariaLabel = `${t("Model")}: ${models[next].title}`;
+  }
+  use(model);
   const notice = make("p", { className: "notice", role: "status", hidden: true });
-  const talk = make("div", { className: "talk", tabIndex: 0, ariaLabel: "Chat" });
+  const talk = make("div", { className: "talk", tabIndex: 0, ariaLabel: t("Chat") });
   const live = make("div", { className: "live", role: "status" });
-  const box = make("textarea", { rows: 1, placeholder: "Write a message", ariaLabel: "Message", maxLength: 50_000, enterKeyHint: matchMedia("(pointer: fine)").matches ? "send" : "enter" });
+  const box = make("textarea", { rows: 1, placeholder: t("Write a message"), ariaLabel: t("Message"), maxLength: 50_000, enterKeyHint: matchMedia("(pointer: fine)").matches ? "send" : "enter" });
   const think = make("input", { type: "checkbox" });
   const go = make("button", { className: "go", type: "submit" });
-  const form = make("form", { className: "write" }, box, make("div", { className: "row apart" }, make("label", { className: "row think" }, think, "Think First"), go));
+  const form = make("form", { className: "write" }, box, make("div", { className: "row apart" }, make("label", { className: "row think" }, think, t("Think First")), go));
   const awake = make("div", { className: "ready" }, house(48), make("span"));
-  const search = make("input", { className: "field", type: "search", placeholder: "Search chats", ariaLabel: "Search Chats", autocomplete: "off", enterKeyHint: "search", maxLength: 200 });
+  const search = make("input", { className: "field", type: "search", placeholder: t("Search chats"), ariaLabel: t("Search Chats"), autocomplete: "off", enterKeyHint: "search", maxLength: 200 });
   const list = make("ul", { className: "list" });
   const hint = make("p", { className: "hint", role: "status" });
-  const getApp = button("Install the App", install, { className: "quiet" });
+  const getApp = button(t("Install the App"), install, { className: "quiet" });
   getApp.prepend(sign("install"));
-  const about = button("This Device", () => aboutDevice(device), { className: "quiet" });
+  const about = button(t("This Device"), () => aboutDevice(device), { className: "quiet" });
   about.prepend(sign("device"));
-  const drawer = make("dialog", { className: "drawer", ariaLabel: "Chats" });
-  const side = make("nav", { className: "side", ariaLabel: "Chats" },
-    make("div", { className: "row brand" }, house(40), make("span", {}, "AIDirectio"), round("close", "Close", () => drawer.close())),
-    button("New Chat", () => { drawer.close(); void fresh(); }, { className: "button new" }), search, hint, list, make("div", { className: "foot" }, getApp, about));
+  const speak = button(t("Language"), () => pickLanguage(() => void chat(device, { models, said, current, loose, reason, draft: box.value, model, think: think.checked }), () => (stop ? t("An answer is being written. Choose again once it's finished.") : "")), { className: "quiet" });
+  speak.prepend(sign("language"));
+  const drawer = make("dialog", { className: "drawer", ariaLabel: t("Chats") });
+  const side = make("nav", { className: "side", ariaLabel: t("Chats") },
+    make("div", { className: "row brand" }, house(40), make("span", {}, "AIDirectio"), round("close", t("Close"), () => drawer.close())),
+    button(t("New Chat"), () => { drawer.close(); void fresh(); }, { className: "button new" }), search, hint, list, make("div", { className: "foot" }, getApp, speak, about));
   side.querySelector(".new").prepend(sign("add"));
   const place = make("aside");
   const room = make("section", { className: "room" },
-    make("header", { className: "bar" }, round("menu", "Chats", () => { drawer.showModal(); void look(); }), choice, round("add", "New Chat", () => void fresh())), notice, talk, form);
+    make("header", { className: "bar" }, round("menu", t("Chats"), () => { drawer.showModal(); void look(); }), choice, round("add", t("New Chat"), () => void fresh())), notice, talk, form);
   drawer.onclick = (event) => { if (event.target === drawer) drawer.close(); };
-  const settle = () => { if (wide.matches) { drawer.close(); place.append(side); } else drawer.append(side); };
-  wide.onchange = settle;
+  const settle = () => {
+    const where = wide.matches ? place : drawer;
+    if (side.parentNode === where) return;
+    if (where === place) drawer.close();
+    where.append(side);
+  };
   settle();
+  // Its place comes and goes with the width. A browser doesn't always tell when bigger or smaller letters change that.
+  new ResizeObserver(settle).observe(place);
   offered = () => { getApp.hidden = installed || !(offer || byHand()); };
   offered();
   show(make("div", { className: "home" }, place, room, drawer));
 
   function busy(yes) {
     go.replaceChildren(sign(yes ? "stop" : "send"));
-    go.ariaLabel = go.title = yes ? "Stop" : "Send";
+    go.ariaLabel = go.title = yes ? t("Stop") : t("Send");
     go.classList.toggle("stop", yes);
     ready();
   }
@@ -157,11 +178,11 @@ async function chat(device) {
   function tell(text = "", { look = false, wait = false, again = false } = {}) {
     if (wait) awake.lastChild.textContent = text;
     live.className = `live${look ? " look" : ""}`;
-    live.replaceChildren(...(wait ? [awake] : text ? [make("p", {}, text)] : []), ...(again ? [button("Ask Again", () => question(true))] : []));
+    live.replaceChildren(...(wait ? [awake] : text ? [make("p", {}, text)] : []), ...(again ? [button(t("Ask Again"), () => question(true))] : []));
   }
   function draw() {
-    const empty = make("div", { className: "empty arrive" }, house(144), make("h1", {}, "What's on Your Mind?"),
-      make("p", { className: "soft" }, notice.hidden ? "This chat goes only to your computer at home and is saved there, encrypted. Nothing of it stays on this device." : "This chat goes only to your computer at home, and it's gone when you close this page."));
+    const empty = make("div", { className: "empty arrive" }, house(144), make("h1", {}, t("What's on Your Mind?")),
+      make("p", { className: "soft" }, notice.hidden ? t("This chat goes only to your computer at home and is saved there, encrypted. Nothing of it stays on this device.") : t("This chat goes only to your computer at home, and it's gone when you close this page.")));
     talk.replaceChildren(...(said.length ? said.map((one) => (one.mine ? mineOf : answerOf)(one.text)) : [empty]), live);
     if (said.length) down();
     else talk.scrollTop = 0;
@@ -182,8 +203,9 @@ async function chat(device) {
 
   // ---- The saved chats. They are asked for whenever they are needed, and never kept.
 
-  function notSaving(reason) {
-    const text = NOT_SAVED[reason] ?? "";
+  function notSaving(why) {
+    reason = why;
+    const text = why && t(NOT_SAVED[why]);
     if (notice.textContent !== text) notice.textContent = text;
     notice.hidden = !text;
     search.hidden = Boolean(text);
@@ -202,7 +224,8 @@ async function chat(device) {
     back = () => {};
     idle = () => true;
     await forget().catch(() => {});
-    message(WORDS["not-paired"], main("Add This Device", start));
+    const draw = () => message(say("not-paired"), main(t("Add This Device"), start), languageButton(draw));
+    draw();
     return true;
   }
   /** Asks home about the saved chats. Gives nothing if that didn't work, and then says why. */
@@ -217,18 +240,18 @@ async function chat(device) {
     } catch (error) {
       if (await away(error)) return undefined;
       if (word(error) in NOT_SAVED) notSaving(word(error));
-      else hint.textContent = `${words(error)[0]}. ${words(error)[1]}`;
+      else hint.textContent = joined(words(error));
       return undefined;
     }
   }
   function drawList(found) {
     list.replaceChildren(...found.map((one) => {
       const name = make("button", { type: "button", className: "name", ariaCurrent: String(one.id === current), onclick: () => showChat(one.id) }, make("span", {}, one.name), one.place ? make("small", {}, one.place) : null);
-      const line = make("li", {}, name, round("more", `Change ${one.name}`, () => change(one)));
+      const line = make("li", {}, name, round("more", t("Change {name}", { name: one.name }), () => change(one)));
       line.dataset.id = one.id;
       return line;
     }));
-    if (!found.length) hint.textContent = search.value.trim() ? "No chat has these words." : "No saved chats yet. They're kept on your computer, not on this device.";
+    if (!found.length) hint.textContent = search.value.trim() ? t("No chat has these words.") : t("No saved chats yet. They're kept on your computer, not on this device.");
   }
   /** The list, or what the search finds. Only the newest question counts. */
   async function look() {
@@ -244,7 +267,7 @@ async function chat(device) {
 
   function fill(answer) {
     said = answer.messages.map((one) => ({ mine: one.role === "user", text: one.text }));
-    tell(answer.shortened ? "This chat is long. Only its newest part is shown here." : "", { again: said.at(-1)?.mine });
+    tell(answer.shortened ? t("This chat is long. Only its newest part is shown here.") : "", { again: said.at(-1)?.mine });
     draw();
   }
   async function showChat(id) {
@@ -256,21 +279,21 @@ async function chat(device) {
     open(id);
     fill(answer);
     const last = models.findIndex((one) => one.source === answer.model?.source && one.name === answer.model?.name);
-    if (last >= 0) choice.value = last;
+    if (last >= 0) use(last);
     drawer.close();
   }
   function change(one) {
-    sheet("Rename This Chat", (close) => {
-      const name = make("input", { className: "field", ariaLabel: "Name", value: one.name, maxLength: 80, required: true });
-      const form = make("form", { className: "stack" }, name, make("div", { className: "row apart" }, button("Delete…", () => { close(); remove(one); }, { className: "button risky" }), make("button", { className: "button main" }, "Save")));
+    sheet(t("Rename This Chat"), (close) => {
+      const name = make("input", { className: "field", ariaLabel: t("Name"), value: one.name, maxLength: 80, required: true });
+      const form = make("form", { className: "stack" }, name, make("div", { className: "row apart" }, button(t("Delete…"), () => { close(); remove(one); }, { className: "button risky" }), make("button", { className: "button main" }, t("Save"))));
       form.onsubmit = async (event) => { event.preventDefault(); if (!name.value.trim()) return; close(); if (await wish("rename", { id: one.id, name: name.value })) await look(); };
       return [form];
     });
   }
   function remove(one) {
-    sheet("Delete This Chat?", (close) => [
-      make("p", {}, `“${one.name}” is deleted on your computer too. It can't be brought back.`),
-      make("div", { className: "row apart" }, button("Keep It", close), button("Delete It", async () => {
+    sheet(t("Delete This Chat?"), (close) => [
+      make("p", {}, t("“{name}” is deleted on your computer too. It can't be brought back.", { name: one.name })),
+      make("div", { className: "row apart" }, button(t("Keep It"), close), button(t("Delete It"), async () => {
         close();
         if (current === one.id) { stop?.abort(); await answering; }
         if (!(await wish("delete", { id: one.id }))) return;
@@ -306,7 +329,7 @@ async function chat(device) {
       box.value = "";
     }
     busy(true);
-    tell("Your AI is getting ready…", { wait: true });
+    tell(t("Your AI is getting ready…"), { wait: true });
     down();
     let [written, note, trouble, end] = ["", "", "", null];
     // The question is safe at home.
@@ -314,9 +337,9 @@ async function chat(device) {
     let shown;
     const hear = (piece) => {
       if (piece.chat) { open(piece.chat.id); kept = true; }
-      if (piece.saved === false) note = "This answer couldn't be saved at home.";
+      if (piece.saved === false) note = t("This answer couldn't be saved at home.");
       if (piece.problem) throw new Problem(piece.problem);
-      if (piece.thinking && !written) awake.lastChild.textContent = "Thinking…";
+      if (piece.thinking && !written) awake.lastChild.textContent = t("Thinking…");
       if (piece.text) {
         const below = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 120;
         if (!shown) { live.before((shown = answerOf(""))); tell(); }
@@ -325,7 +348,7 @@ async function chat(device) {
       }
       if (piece.done) end = piece.done;
     };
-    const { source, name } = models[choice.value];
+    const { source, name } = models[model];
     const how = { source, name, think: think.checked };
     try {
       if (!loose) try {
@@ -340,7 +363,7 @@ async function chat(device) {
       }
       if (loose) await listen(device, "/api/chat", { ...how, messages: said.map((one) => ({ role: one.mine ? "user" : "assistant", content: one.text })) }, mine.signal, hear);
       if (!end) throw new Problem("answer-broke");
-      note ||= end.cut_off ? "The answer got too long and was cut off." : end.shortened ? "The model no longer saw the start of this chat." : "";
+      note ||= end.cut_off ? t("The answer got too long and was cut off.") : end.shortened ? t("The model no longer saw the start of this chat.") : "";
     } catch (error) {
       if (error?.name !== "AbortError") trouble = word(error);
     }
@@ -356,8 +379,7 @@ async function chat(device) {
     stop = null;
     busy(false);
     if (trouble === "not-paired") return void away(new Problem(trouble));
-    const [title, more] = trouble ? (WORDS[trouble] ?? WORDS.failed) : [];
-    tell(trouble ? `${title}. ${more}` : note, { look: Boolean(trouble), again: kept && !loose && said.at(-1)?.mine });
+    tell(trouble ? joined(say(trouble)) : note, { look: Boolean(trouble), again: kept && !loose && said.at(-1)?.mine });
     down();
     if (kept && !loose) void look();
   }
@@ -385,8 +407,17 @@ async function chat(device) {
   idle = () => !stop && !box.value.trim() && !(loose && said.length) && !document.querySelector("dialog[open]");
   back = refresh;
   busy(false);
+  if (before) {
+    ({ said, loose } = before);
+    [box.value, think.checked] = [before.draft, before.think];
+    open(before.current);
+    if (before.reason) notSaving(before.reason);
+    ready();
+    tell("", { again: !loose && said.at(-1)?.mine });
+  }
   draw();
   void look();
+  if (before) return;
   let last;
   try { last = sessionStorage.getItem("chat"); } catch { /* Then not. */ }
   if (last) void showChat(last);
@@ -399,17 +430,17 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) back
 addEventListener("online", () => back());
 
 function aboutDevice(device) {
-  sheet("This Device", (close) => [
-    make("p", {}, `It chats with your computer at home, called “${location.hostname.split(".")[0]}” in your private network. Its keys stay in this ${installed ? "app" : "browser"}, and nobody can copy them out.`),
-    make("p", { className: "soft" }, "Saved chats are kept only on your computer. Anyone who can unlock this device can read what it may see there."),
-    make("p", { className: "small" }, make("a", { href: "/licenses.txt", target: "_blank" }, "Licenses")),
-    make("div", { className: "row apart" }, button("Close", close), button("Remove This Device…", () => { close(); leave(device); }, { className: "button risky" })),
+  sheet(t("This Device"), (close) => [
+    make("p", {}, t(installed ? w("It chats with your computer at home, called “{home}” in your private network. Its keys stay in this app, and nobody can copy them out.") : w("It chats with your computer at home, called “{home}” in your private network. Its keys stay in this browser, and nobody can copy them out."), { home: location.hostname.split(".")[0] })),
+    make("p", { className: "soft" }, t("Saved chats are kept only on your computer. Anyone who can unlock this device can read what it may see there.")),
+    make("p", { className: "small" }, make("a", { href: "/licenses.txt", target: "_blank" }, t("Licenses"))),
+    make("div", { className: "row apart" }, button(t("Close"), close), button(t("Remove This Device…"), () => { close(); leave(device); }, { className: "button risky" })),
   ]);
 }
 function leave(device) {
-  sheet("Remove This Device?", (close) => [
-    make("p", {}, "It loses access to your AI and forgets its keys. Your saved chats stay on your computer. To use it again, add it with a new code."),
-    make("div", { className: "row apart" }, button("Keep It", close), button("Remove It", async () => {
+  sheet(t("Remove This Device?"), (close) => [
+    make("p", {}, t("It loses access to your AI and forgets its keys. Your saved chats stay on your computer. To use it again, add it with a new code.")),
+    make("div", { className: "row apart" }, button(t("Keep It"), close), button(t("Remove It"), async () => {
       close();
       // Without a connection, only this side forgets. The owner can still remove it at home.
       await ask(device, "/api/leave", {}).catch(() => {});
@@ -422,11 +453,11 @@ function leave(device) {
 
 // ---- The start.
 
-const knock = () => message(["Knocking at Home", "Your computer is being reached. The first time can take a while."]);
+const knock = () => message([t("Knocking at Home"), t("Your computer is being reached. The first time can take a while.")]);
 
 async function add(code) {
   knock();
-  return pair(code, (number) => message(["Compare This Number", "Your computer has to show the same number. If it does, allow this device there."], make("p", { className: "code" }, `${number.slice(0, 3)} ${number.slice(3)}`)));
+  return pair(code, (number) => message([t("Compare This Number"), t("Your computer has to show the same number. If it does, allow this device there.")], make("p", { className: "code" }, `${number.slice(0, 3)} ${number.slice(3)}`)));
 }
 
 let turn = 0;
@@ -438,7 +469,7 @@ async function start() {
     const code = /^#p=([\w-]{43})$/.exec(location.hash)?.[1];
     // The code must not stay in the address bar or the browser's history.
     if (location.hash) history.replaceState(null, "", "/");
-    if (!globalThis.crypto?.subtle || !globalThis.TextDecoderStream || !AbortSignal.timeout) return message(WORDS.old);
+    if (!globalThis.crypto?.subtle || !globalThis.TextDecoderStream || !AbortSignal.timeout) return message(say("old"));
     let device = code ? undefined : await load();
     if (code) await goOnHere();
     // A newer start has taken over, such as from another code.
@@ -465,7 +496,8 @@ async function start() {
     const what = word(error);
     if (what === "not-paired") await forget().catch(() => {});
     const over = ["code-over", "code-used", "refused", "not-paired"].includes(what);
-    message(words(error), main(over ? "Add This Device" : "Try Again", start));
+    const draw = () => message(words(error), main(over ? t("Add This Device") : t("Try Again"), start), languageButton(draw));
+    draw();
     // Tries by itself once the way may be free again.
     if (!over) { idle = () => true; back = () => { renew(); void start(); }; }
   }
@@ -473,4 +505,4 @@ async function start() {
 addEventListener("hashchange", () => { if (location.hash) void start(); });
 keepShell();
 fitKeyboard();
-void start();
+void beginLanguage().then(start);

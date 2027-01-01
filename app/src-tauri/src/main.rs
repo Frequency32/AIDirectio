@@ -4,6 +4,7 @@ mod connection;
 mod dashboard;
 mod devices;
 mod engines;
+mod language;
 mod log;
 mod models;
 mod news;
@@ -59,6 +60,7 @@ fn main() {
         .manage(std::sync::Mutex::new(aidirectio_hardware::live::Meter::default()))
         .setup(move |app| {
             let app = app.handle().clone();
+            language::begin(&app);
             log::begin(&app);
             if !waits && let Some(window) = app.get_webview_window("main") {
                 window.show()?;
@@ -152,6 +154,8 @@ fn main() {
             settings::starts_at_login,
             settings::start_at_login,
             settings::delete_everything,
+            language::language,
+            language::choose_language,
             closing::after_closing,
             closing::exit_after_closing,
             closing::exit_program,

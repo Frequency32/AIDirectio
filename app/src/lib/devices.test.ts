@@ -58,7 +58,7 @@ test("the number on the screen is the one that is allowed", async () => {
   await show(backend);
   await click("Add a Device");
   expect(document.querySelector("svg path")).not.toBeNull();
-  expect(text()).toContain("for 99 more seconds");
+  expect(text()).toContain("It runs out in 99 seconds.");
   stage = { stage: "asked", name: "Android Phone", number: "012345" };
   await settle(20);
   expect(text()).toContain("012 345");

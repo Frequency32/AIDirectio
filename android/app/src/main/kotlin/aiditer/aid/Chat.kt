@@ -155,7 +155,7 @@ internal fun NewVersion(news: News) {
             val text = when {
                 progress == 1f -> stringResource(R.string.update_asks)
                 progress != null -> stringResource(R.string.update_loading)
-                news.trouble.isNotEmpty() -> words(news.trouble).let { (title, text) -> "${stringResource(title)}. ${stringResource(text)}" }
+                news.trouble.isNotEmpty() -> words(news.trouble).let { (title, text) -> joined(stringResource(R.string.tag), stringResource(title), stringResource(text)) }
                 else -> stringResource(R.string.update_ready, news.version)
             }
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -233,7 +233,7 @@ internal fun Note(word: String) {
         "shortened" -> stringResource(R.string.shortened)
         "part" -> stringResource(R.string.part)
         "not-saved" -> stringResource(R.string.not_saved)
-        else -> words(word).let { (title, text) -> "${stringResource(title)}. ${stringResource(text)}" }
+        else -> words(word).let { (title, text) -> joined(stringResource(R.string.tag), stringResource(title), stringResource(text)) }
     }
     Surface(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large, LocalSigns.current.lookWash, LocalSigns.current.onLookWash) { Text(text, Modifier.padding(16.dp)) }
 }

@@ -17,7 +17,10 @@ use serde::Serialize;
 use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::ollama::{Busy, Progress, Work, cache, fetch, help, percent};
+use crate::{
+    language::say,
+    ollama::{Busy, Progress, Work, cache, fetch, help, percent},
+};
 
 /// Beside a chosen folder for models.
 const DOWNLOADS: &str = "aidirectio-downloads";
@@ -335,8 +338,8 @@ pub fn choose_model_file(app: AppHandle, seen: State<Seen>) -> Result<Vec<Shown>
     let dialog = app
         .dialog()
         .file()
-        .set_title("Choose a Model File")
-        .add_filter("Models (.gguf)", &["gguf"]);
+        .set_title(say("Choose a Model File"))
+        .add_filter(say("Models (.gguf)"), &["gguf"]);
     let Some(path) = dialog.blocking_pick_file().and_then(|path| path.into_path().ok()) else {
         return Ok(vec![]);
     };
@@ -403,7 +406,7 @@ pub fn choose_models_folder(
     let dialog = app
         .dialog()
         .file()
-        .set_title("Choose a Folder for Models")
+        .set_title(say("Choose a Folder for Models"))
         .set_directory("/mnt");
     let Some(path) = dialog.blocking_pick_folder().and_then(|path| path.into_path().ok()) else {
         return Ok(false);

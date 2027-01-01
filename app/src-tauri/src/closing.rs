@@ -22,6 +22,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use crate::{
     chat::Talk,
     engines::{replace, service_state},
+    language::say,
     ollama::{Work, switch},
     options,
     window::{self, show},
@@ -95,18 +96,18 @@ impl Tray for Icon {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let item = |label: &str, activate: fn(&mut Icon, Option<String>)| {
+        let item = |label: String, activate: fn(&mut Icon, Option<String>)| {
             StandardItem {
-                label: label.into(),
+                label,
                 activate: Box::new(activate),
                 ..Default::default()
             }
             .into()
         };
         vec![
-            item("Open AIDirectio", |icon, token| icon.open(token)),
+            item(say("Open AIDirectio"), |icon, token| icon.open(token)),
             MenuItem::Separator,
-            item("Exit the Program", |icon, _| leave(&icon.0)),
+            item(say("Exit the Program"), |icon, _| leave(&icon.0)),
         ]
     }
 
@@ -122,7 +123,14 @@ impl Tray for Icon {
 }
 
 /// Keeps the icon for as long as the app runs.
-struct Shown(#[expect(dead_code)] Handle<Icon>);
+struct Shown(Handle<Icon>);
+
+/// The language has changed, so the menu has to be read again.
+pub fn rename(app: &AppHandle) {
+    if let Some(icon) = app.try_state::<Shown>() {
+        icon.0.update(|_| {});
+    }
+}
 
 /// Puts the icon into the task bar and opens the window. `waits`: the session has just begun, so the user didn't ask for
 /// a window.
@@ -230,7 +238,7 @@ fn leave(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         if let Some((title, text)) = going_on(&app)
-            && !ask(&app, title, text)
+            && !ask(&app, &title, &text)
         {
             return stay(&app);
         }
@@ -244,19 +252,19 @@ fn leave(app: &AppHandle) {
             // The helper may not be cut off: it would leave things half done.
             Err("busy") => {
                 app.dialog()
-                    .message("Wait until the installation is finished, then exit again.")
-                    .title("AIDirectio Is Still Installing")
+                    .message(say("Wait until the installation is finished, then exit again."))
+                    .title(say("AIDirectio Is Still Installing"))
                     .kind(MessageDialogKind::Warning)
                     .blocking_show();
                 return stay(&app);
             }
             Err(_) => Some((
-                "The Services Couldn't Be Stopped",
-                "If you exit anyway, AIDirectio's services go on in the background.",
+                say("The Services Couldn't Be Stopped"),
+                say("If you exit anyway, AIDirectio's services go on in the background."),
             )),
         };
         if let Some((title, text)) = problem
-            && !ask(&app, title, text)
+            && !ask(&app, &title, &text)
         {
             return stay(&app);
         }
@@ -278,17 +286,17 @@ fn ask(app: &AppHandle, title: &str, text: &str) -> bool {
         .title(title)
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "Exit Anyway".into(),
-            "Keep Running".into(),
+            say("Exit Anyway"),
+            say("Keep Running"),
         ))
         .blocking_show()
 }
 
-fn going_on(app: &AppHandle) -> Option<(&'static str, &'static str)> {
+fn going_on(app: &AppHandle) -> Option<(String, String)> {
     if app.state::<Work>().is_busy() {
         return Some((
-            "Something Is Still Being Installed",
-            "A download goes on where it stopped when you start it again.",
+            say("Something Is Still Being Installed"),
+            say("A download goes on where it stopped when you start it again."),
         ));
     }
     // Models can only be taken out of the memory while nobody is waiting for an answer, on any device. An engine that
@@ -297,8 +305,8 @@ fn going_on(app: &AppHandle) -> Option<(&'static str, &'static str)> {
     let answering = app.state::<Talk>().is_answering()
         || runs && client::unload(Path::new(SOCKET)).is_err_and(|problem| problem == "chat-busy");
     answering.then_some((
-        "An Answer Is Still Being Written",
-        "You or one of your devices is waiting for it. If you exit now, it stays unfinished.",
+        say("An Answer Is Still Being Written"),
+        say("You or one of your devices is waiting for it. If you exit now, it stays unfinished."),
     ))
 }
 

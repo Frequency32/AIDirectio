@@ -3,6 +3,7 @@ package aiditer.aid
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -21,6 +22,11 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val brain: Brain by viewModels()
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        pinned(base)?.let(::applyOverrideConfiguration)
+    }
 
     override fun onCreate(before: Bundle?) {
         super.onCreate(before)
@@ -60,7 +66,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        brain.leave()
+        // Before Android 13, another language builds the page anew. Nobody left then.
+        if (!isChangingConfigurations) brain.leave()
         super.onStop()
     }
 

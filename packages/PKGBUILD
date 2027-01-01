@@ -7,6 +7,7 @@ arch=(x86_64)
 url="https://github.com/Frequency32/AIDirectio"
 license=(GPL-3.0-only)
 depends=(webkit2gtk-4.1 gtk3 dbus polkit iproute2 xdg-utils systemd)
+optdepends=("noto-fonts-cjk: the letters for Chinese")
 options=(!strip !debug)
 install=aidirectio.install
 package() { cp -a "$TREE/." "$pkgdir/"; }

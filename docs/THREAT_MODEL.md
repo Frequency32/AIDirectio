@@ -47,7 +47,7 @@ Phone → private network (Tailscale or WireGuard) → gateway → AI engine. Th
 - The names of the computer and of the network are on the public list of certificates, for good. The owner is told before.
 - The phone's page comes from the gateway through Tailscale's program on this computer, which could read the chat there, as any admin program can. On the way nobody can.
 - Pairing trusts what the owner compares: whoever photographs the QR code and is faster than the owner's phone shows up with a number that the owner's phone doesn't show.
-- The website keeps its own files in the browser, so that it opens without a connection; never questions, answers or chats. The one program that runs beside the page for this (`worker.js`) comes from the gateway like the rest, and the browser takes no other.
+- The website keeps its own files in the browser, so that it opens without a connection; never questions, answers or chats. If a language is chosen by hand, that choice is kept there too. The one program that runs beside the page for this (`worker.js`) comes from the gateway like the rest, and the browser takes no other.
 - While the door is open, this computer's own list of names (`/etc/hosts`) has one line of ours with its name and address in the private network, so that its browser finds the page. Every program here can read that line. It goes when the door closes.
 - The QR code under Access through Web holds only the address of the page. Whoever sees it still needs to be in the private network, and to be allowed.
 - When a code is scanned inside the website, the picture is read on the device and not kept. The page may use the camera, but not the microphone or the location.

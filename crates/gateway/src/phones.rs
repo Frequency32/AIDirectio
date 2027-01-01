@@ -496,11 +496,21 @@ macro_rules! file {
     };
 }
 /// The page for devices. All of it is in here, so nothing comes from anywhere else.
-const SITE: [(&str, &str, &[u8]); 17] = [
+const SITE: [(&str, &str, &[u8]); 27] = [
     file!("/index.html", "text/html; charset=utf-8"),
     file!("/app.js", SCRIPT),
     file!("/home.js", SCRIPT),
     file!("/pair.js", SCRIPT),
+    file!("/language.js", SCRIPT),
+    file!("/languages.js", SCRIPT),
+    file!("/languages/de.js", SCRIPT),
+    file!("/languages/es-ES.js", SCRIPT),
+    file!("/languages/es-419.js", SCRIPT),
+    file!("/languages/fr.js", SCRIPT),
+    file!("/languages/pt-BR.js", SCRIPT),
+    file!("/languages/pt-PT.js", SCRIPT),
+    file!("/languages/zh-Hans.js", SCRIPT),
+    file!("/languages/zh-Hant.js", SCRIPT),
     file!("/parts.js", SCRIPT),
     file!("/villa.js", SCRIPT),
     file!("/qr/decode.js", SCRIPT),

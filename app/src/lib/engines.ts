@@ -1,3 +1,4 @@
+import { w } from "./language.svelte";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { real } from "./computer";
 import type { Progress } from "./ollama";
@@ -6,10 +7,11 @@ import type { Progress } from "./ollama";
 export type EngineId = "ollama" | "llama-cpp" | "koboldcpp";
 export type Engine = { id: EngineId; version: string | null; outdated: boolean; running: boolean; chosen: boolean; download: number };
 
-export const ENGINES: Record<EngineId, { name: string; good: string; room: string }> = {
-  ollama: { name: "Ollama", good: "The easiest choice. It also looks after your models.", room: "2.8 GB" },
-  "llama-cpp": { name: "llama.cpp", good: "Lean and fast. Ollama is built on it.", room: "1.2 GB" },
-  koboldcpp: { name: "KoboldCpp", good: "Popular for stories and roleplay.", room: "1.2 GB" },
+/** `room`: what it needs on the disk, in GB. */
+export const ENGINES: Record<EngineId, { name: string; good: string; room: number }> = {
+  ollama: { name: "Ollama", good: w("The easiest choice. It also looks after your models."), room: 2.8 },
+  "llama-cpp": { name: "llama.cpp", good: w("Lean and fast. Ollama is built on it."), room: 1.2 },
+  koboldcpp: { name: "KoboldCpp", good: w("Popular for stories and roleplay."), room: 1.2 },
 };
 
 export type Backend = {

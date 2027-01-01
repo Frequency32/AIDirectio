@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { num, say, t } from "../lib/language.svelte";
   import { onMount } from "svelte";
   import { backend as usual, EVERY, KEEP, place, sum, type Backend, type Now } from "../lib/dashboard";
   import Notice from "../lib/Notice.svelte";
@@ -50,20 +51,22 @@
 
   const gb = (mib: number | null | undefined) => (mib == null ? null : Math.round((mib / 1024) * 10) / 10);
   const whole = (value: number | null | undefined) => (value == null ? null : Math.round(value));
-  const bytes = (value: number) => (value >= 1e12 ? `${(value / 1e12).toFixed(1)} TB` : value >= 1e10 ? `${Math.round(value / 1e9)} GB` : `${(value / 1e9).toFixed(1)} GB`);
-  const heat = (celsius: number) => (celsius >= 88 ? "Very hot" : celsius >= 80 ? "Warm, which is fine" : "Normal");
+  const bytes = (value: number) => (value >= 1e12 ? t("{size} TB", { size: num(value / 1e12, 1) }) : value >= 1e10 ? t("{size} GB", { size: num(Math.round(value / 1e9)) }) : t("{size} GB", { size: num(value / 1e9, 1) }));
+  const heat = (celsius: number) => (celsius >= 88 ? t("Very hot") : celsius >= 80 ? t("Warm, which is fine") : t("Normal"));
+
+  const show = (value = 0) => num(value, Number.isInteger(value) ? 0 : 1);
 
   type Reading = { name: string; unit: string; max: number; note: string; values: number[] };
   const cards = $derived.by(() => {
     if (!now) return [];
     const { card, memory_mib } = now.readings;
     const all: (Omit<Reading, "values"> & { of(one: Now): number | null })[] = [
-      { name: "Graphics Card", unit: "%", max: 100, note: "in use", of: (one) => whole(one.readings.card?.percent) },
-      { name: "Graphics Memory", unit: "GB", max: gb(card?.memory_mib) ?? 1, note: `of ${gb(card?.memory_mib)} GB, all programs together`, of: (one) => gb(one.readings.card?.used_mib) },
-      { name: "Card Temperature", unit: "°C", max: 100, note: heat(card?.celsius ?? 0), of: (one) => whole(one.readings.card?.celsius) },
-      { name: "Card Power", unit: "W", max: 0, note: "", of: (one) => whole(one.readings.card?.watts) },
-      { name: "Processor", unit: "%", max: 100, note: "in use", of: (one) => one.readings.processor_percent },
-      { name: "Memory", unit: "GB", max: gb(memory_mib) ?? 1, note: `of ${gb(memory_mib)} GB`, of: (one) => gb(one.readings.memory_used_mib) },
+      { name: t("Graphics Card"), unit: "%", max: 100, note: t("in use"), of: (one) => whole(one.readings.card?.percent) },
+      { name: t("Graphics Memory"), unit: t("GB"), max: gb(card?.memory_mib) ?? 1, note: t("of {total} GB, all programs together", { total: show(gb(card?.memory_mib) ?? 0) }), of: (one) => gb(one.readings.card?.used_mib) },
+      { name: t("Card Temperature"), unit: "°C", max: 100, note: heat(card?.celsius ?? 0), of: (one) => whole(one.readings.card?.celsius) },
+      { name: t("Card Power"), unit: "W", max: 0, note: "", of: (one) => whole(one.readings.card?.watts) },
+      { name: t("Processor"), unit: "%", max: 100, note: t("in use"), of: (one) => one.readings.processor_percent },
+      { name: t("Memory"), unit: t("GB"), max: gb(memory_mib) ?? 1, note: t("of {total} GB", { total: show(gb(memory_mib) ?? 0) }), of: (one) => gb(one.readings.memory_used_mib) },
     ];
     // Something the computer doesn't tell isn't shown.
     return all.filter(({ of }) => of(now) !== null).map(({ of, ...one }): Reading => {
@@ -76,19 +79,19 @@
 
 <div class="stack wide arrive">
   <div class="row apart">
-    <h1>Dashboard</h1>
-    <button class="button" aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{numbers ? "Show as Charts" : "Show as Numbers"}</button>
+    <h1>{t("Dashboard")}</h1>
+    <button class="button" aria-pressed={numbers} onclick={() => (numbers = !numbers)}>{numbers ? t("Show as Charts") : t("Show as Numbers")}</button>
   </div>
   {#if updates.working || now?.engine === "outdated"}<Update {updates} ended={look} />
-  {:else if failed}<Notice tone="look" title="No New Numbers" text="AIDirectio couldn't look at your computer. It keeps trying." />
+  {:else if failed}<Notice tone="look" title={t("No New Numbers")} text={t("AIDirectio couldn't look at your computer. It keeps trying.")} />
   {:else if summary}<Notice tone={summary.tone} title={summary.title} text={summary.text}>{#if summary.link}<a class="button" href={summary.link[1]}>{summary.link[0]}</a>{/if}</Notice>
-  {:else}<p class="soft">Looking at your computer.</p>{/if}
+  {:else}<p class="soft">{t("Looking at your computer.")}</p>{/if}
 
   {#if now && numbers}
     <div class="card scroll">
       <table class="number">
-        <thead><tr><th>Last Minute</th><th>Now</th><th>Lowest</th><th>Highest</th></tr></thead>
-        <tbody>{#each cards as one}<tr><th>{one.name} ({one.unit})</th><td>{one.values.at(-1)}</td><td>{Math.min(...one.values)}</td><td>{Math.max(...one.values)}</td></tr>{/each}</tbody>
+        <thead><tr><th>{t("Last Minute")}</th><th>{t("Now")}</th><th>{t("Lowest")}</th><th>{t("Highest")}</th></tr></thead>
+        <tbody>{#each cards as one}<tr><th>{one.name} ({one.unit})</th><td>{show(one.values.at(-1))}</td><td>{show(Math.min(...one.values))}</td><td>{show(Math.max(...one.values))}</td></tr>{/each}</tbody>
       </table>
     </div>
   {:else if now}
@@ -96,7 +99,7 @@
       {#each cards as one (one.name)}
         <section class="card">
           <h2 class="name">{one.name}</h2>
-          <p><strong class="big">{one.values.at(-1)}</strong> {one.unit} <span class="soft small">{one.note}</span></p>
+          <p><strong class="big">{show(one.values.at(-1))}</strong> {one.unit} <span class="soft small">{one.note}</span></p>
           <Spark values={one.values} unit={one.unit} max={one.max} label={one.name} every={EVERY} />
         </section>
       {/each}
@@ -106,36 +109,36 @@
   {#if now}
     <div class="grid">
       {#if now.readings.card?.asleep}
-        <section class="card"><h2 class="name">Graphics Card</h2><p><strong class="big">Asleep</strong></p><p class="small soft">It saves power and wakes up when a model needs it.</p></section>
+        <section class="card"><h2 class="name">{t("Graphics Card")}</h2><p><strong class="big">{t("Asleep")}</strong></p><p class="small soft">{t("It saves power and wakes up when a model needs it.")}</p></section>
       {/if}
       <section class="card">
-        <h2 class="name">Answer Speed</h2>
+        <h2 class="name">{t("Answer Speed")}</h2>
         {#if now.speed}
-          <p><strong class="big">{Math.round(now.speed.tokens_per_second)}</strong> tokens per second</p>
-          <p class="small soft">{now.speed.title}, last answer. A token is a short word or a part of one.</p>
-        {:else}<p class="soft">Ask something in the chat to see it.</p>{/if}
+          <p><strong class="big">{num(Math.round(now.speed.tokens_per_second))}</strong> {t("tokens per second")}</p>
+          <p class="small soft">{t("{title}, last answer. A token is a short word or a part of one.", { title: now.speed.title })}</p>
+        {:else}<p class="soft">{t("Ask something in the chat to see it.")}</p>{/if}
       </section>
       {#if now.drive}
         <section class="card">
-          <h2 class="name">Drive for Models</h2>
-          <p><strong class="big">{bytes(now.drive.free)}</strong> free <span class="soft small">of {bytes(now.drive.total)}</span></p>
-          <progress max={now.drive.total} value={now.drive.total - now.drive.free} aria-label="Used: {bytes(now.drive.total - now.drive.free)} of {bytes(now.drive.total)}"></progress>
+          <h2 class="name">{t("Drive for Models")}</h2>
+          <p><strong class="big">{bytes(now.drive.free)}</strong> <span class="soft small">{t("free of {total}", { total: bytes(now.drive.total) })}</span></p>
+          <progress max={now.drive.total} value={now.drive.total - now.drive.free} aria-label={t("Used: {used} of {total}", { used: bytes(now.drive.total - now.drive.free), total: bytes(now.drive.total) })}></progress>
         </section>
       {/if}
     </div>
 
     <section class="card stack">
-      <h2>In Memory</h2>
+      <h2>{t("In Memory")}</h2>
       {#if problem}<Notice tone="look" title={problem[0]} text={problem[1]} />{/if}
       {#if now.loaded.length}
         <ul class="list">
           {#each now.loaded as one}
-            <li><strong>{one.title}</strong> <span class="soft small">{bytes(one.size)}</span><br />{place(one)}.{one.context ? ` It keeps about ${one.context.toLocaleString("en")} tokens of a chat in mind.` : ""}</li>
+            <li><strong>{one.title}</strong> <span class="soft small">{bytes(one.size)}</span><br />{say(place(one), one.context > 0 && t("It keeps about {count} tokens of a chat in mind.", { count: num(one.context) }))}</li>
           {/each}
         </ul>
-        <div class="row"><button class="button" disabled={now.answering || freeing} onclick={free}>Free This Memory</button><span class="small soft">It also happens by itself after 5 quiet minutes. The next answer then takes a little longer to start.</span></div>
+        <div class="row"><button class="button" disabled={now.answering || freeing} onclick={free}>{t("Free This Memory")}</button><span class="small soft">{t("It also happens by itself after 5 quiet minutes. The next answer then takes a little longer to start.")}</span></div>
       {:else}
-        <p class="soft">No model is loaded, so none uses memory.</p>
+        <p class="soft">{t("No model is loaded, so none uses memory.")}</p>
       {/if}
     </section>
   {/if}

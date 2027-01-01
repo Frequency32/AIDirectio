@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Select from "../lib/Select.svelte";
+  import { many, say, t } from "../lib/language.svelte";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import SendHorizontal from "@lucide/svelte/icons/send-horizontal";
@@ -15,7 +17,7 @@
   import { updates as sharedUpdates, type Updates } from "../lib/updates.svelte";
 
   let { session = shared, updates = sharedUpdates }: { session?: Session; updates?: Updates } = $props();
-  let draft = $state(nav.now.step === "hello" ? "Hello, who are you?" : "");
+  let draft = $state(nav.now.step === "hello" ? t("Hello, who are you?") : "");
   let deleting = $state(false);
   let naming = $state<string | null>(null);
   let words = $state("");
@@ -69,10 +71,10 @@
 
 <div class="chat">
   <aside>
-    <button class="button" onclick={() => { deleting = false; naming = null; session.start(); }}><Plus size={18} aria-hidden="true" /> New Chat</button>
-    {#if session.chats.length}<input class="field" type="search" bind:value={words} oninput={search} placeholder="Search chats" aria-label="Search chats" autocomplete="off" />{/if}
+    <button class="button" onclick={() => { deleting = false; naming = null; session.start(); }}><Plus size={18} aria-hidden="true" /> {t("New Chat")}</button>
+    {#if session.chats.length}<input class="field" type="search" bind:value={words} oninput={search} placeholder={t("Search chats")} aria-label={t("Search chats")} autocomplete="off" />{/if}
     {#if session.found}
-      <p class="small soft" role="status">{session.found.length === 1 ? "1 chat found" : `${session.found.length || "No"} chats found`}</p>
+      <p class="small soft" role="status">{session.found.length ? many(session.found.length, "{count} chat found", "{count} chats found") : t("No chats found")}</p>
       <ul>
         {#each session.found as one (one.id)}
           <li><button class="pick" aria-current={one.id === session.open?.id} onclick={() => show(one.id)}>{one.name}{#if one.place}<br /><span class="small soft">{one.place}</span>{/if}</button></li>
@@ -85,33 +87,33 @@
         {/each}
       </ul>
     {/if}
-    {#if session.unreadable}<p class="small soft">{session.unreadable === 1 ? "One chat" : `${session.unreadable} chats`} can't be opened, because the file is damaged or belongs to another key.</p>{/if}
+    {#if session.unreadable}<p class="small soft">{many(session.unreadable, "{count} chat can't be opened, because the file is damaged or belongs to another key.", "{count} chats can't be opened, because the files are damaged or belong to another key.")}</p>{/if}
   </aside>
   <section>
     <div class="row apart top">
       {#if naming !== null}
         <form class="name" onsubmit={rename}>
-          <input class="field" bind:value={naming} {@attach focus} maxlength="80" aria-label="Name of this chat" autocomplete="off" onkeydown={(event) => { if (event.key === "Escape") naming = null; }} />
-          <button class="button main" disabled={!naming.trim()}>Save</button>
-          <button class="button" type="button" onclick={() => (naming = null)}>Cancel</button>
+          <input class="field" bind:value={naming} {@attach focus} maxlength="80" aria-label={t("Name of this chat")} autocomplete="off" onkeydown={(event) => { if (event.key === "Escape") naming = null; }} />
+          <button class="button main" disabled={!naming.trim()}>{t("Save")}</button>
+          <button class="button" type="button" onclick={() => (naming = null)}>{t("Cancel")}</button>
         </form>
       {:else}
-        <h1>{session.open?.name ?? "New Chat"}{#if session.open && !session.live}
-          <button class="pen" aria-label="Rename This Chat" title="Rename This Chat" onclick={() => (naming = session.open!.name)}><Pencil size={16} aria-hidden="true" /></button>{/if}</h1>
+        <h1>{session.open?.name ?? t("New Chat")}{#if session.open && !session.live}
+          <button class="pen" aria-label={t("Rename This Chat")} title={t("Rename This Chat")} onclick={() => (naming = session.open!.name)}><Pencil size={16} aria-hidden="true" /></button>{/if}</h1>
       {/if}
       <div class="row">
         {#if ready}
-          <label class="row small">Model
-            <select class="field" bind:value={session.model} disabled={!!session.live}>{#each session.models as one}<option value="{one.source}/{one.name}">{one.title}</option>{/each}</select>
-          </label>
-          {#if session.engine !== "ollama"}<span class="small soft">with {ENGINES[session.engine].name}</span>{/if}
+          <div class="row small model"><span aria-hidden="true">{t("Model")}</span>
+            <Select value={session.model} choices={session.models.map((one) => ({ value: `${one.source}/${one.name}`, name: one.title }))} choose={(next) => (session.model = next)} label={t("Model")} disabled={!!session.live} />
+          </div>
+          {#if session.engine !== "ollama"}<span class="small soft">{t("with {name}", { name: ENGINES[session.engine].name })}</span>{/if}
         {/if}
         {#if session.open && !session.live}
           {#if deleting}
-            <button class="button" onclick={() => (deleting = false)}>Keep</button>
-            <button class="button risky" onclick={() => { deleting = false; void session.remove(session.open!.id); }}>Delete Chat</button>
+            <button class="button" onclick={() => (deleting = false)}>{t("Keep")}</button>
+            <button class="button risky" onclick={() => { deleting = false; void session.remove(session.open!.id); }}>{t("Delete Chat")}</button>
           {:else}
-            <button class="button" onclick={() => (deleting = true)}>Delete…</button>
+            <button class="button" onclick={() => (deleting = true)}>{t("Delete…")}</button>
           {/if}
         {/if}
       </div>
@@ -120,35 +122,35 @@
       {#each session.open?.messages ?? [] as message}{#if message.role === "user"}<p class="mine">{message.text}</p>{:else}<Answer text={message.text} />{/if}{/each}
       {#if live}
         {#if live.thinking}
-          <details><summary class="soft small">{live.text ? "What It Thought First" : "Thinking…"}</summary><p class="soft small">{live.thinking}</p></details>
+          <details><summary class="soft small">{live.text ? t("What It Thought First") : t("Thinking…")}</summary><p class="soft small">{live.thinking}</p></details>
         {/if}
-        {#if live.text}<Answer text={live.text} />{:else if !live.thinking}<p class="soft waking"><House size={52} awake /> <span>Getting ready. The first answer takes longer, because the model has to be loaded.{session.engine === "koboldcpp" ? " The very first one with KoboldCpp can take a few minutes." : ""}</span></p>{/if}
+        {#if live.text}<Answer text={live.text} />{:else if !live.thinking}<p class="soft waking"><House size={52} awake /> <span>{say(t("Getting ready. The first answer takes longer, because the model has to be loaded."), session.engine === "koboldcpp" && t("The very first one with KoboldCpp can take a few minutes."))}</span></p>{/if}
       {/if}
-      {#if session.cutOff}<p class="soft small">The answer was cut off here because it got too long. Write “go on” to continue.</p>{/if}
-      {#if session.shortened}<p class="soft small">This chat is now longer than the model can keep in mind, so it no longer sees the oldest messages. For a new topic, start a new chat.</p>{/if}
+      {#if session.cutOff}<p class="soft small">{t("The answer was cut off here because it got too long. Write “go on” to continue.")}</p>{/if}
+      {#if session.shortened}<p class="soft small">{t("This chat is now longer than the model can keep in mind, so it no longer sees the oldest messages. For a new topic, start a new chat.")}</p>{/if}
       {#if session.loaded && !session.open && !problem && !session.outdated && ready}
-        <div class="hello"><House size={136} /><h2>What's on Your Mind?</h2>
-          <p class="soft">Ask anything. Your chats stay on this computer and are encrypted on its disk. A model can be wrong, so check what matters.</p></div>
+        <div class="hello"><House size={136} /><h2>{t("What's on Your Mind?")}</h2>
+          <p class="soft">{t("Ask anything. Your chats stay on this computer and are encrypted on its disk. A model can be wrong, so check what matters.")}</p></div>
       {/if}
       {#if session.outdated}
         <Update {updates} ended={() => session.load()} />
       {:else if problem}
         <Notice tone="look" title={problem[0]} text={problem[1]}>
-          {#if !session.unanswered}<button class="button" onclick={() => session.load()}>Try Again</button>{/if}
+          {#if !session.unanswered}<button class="button" onclick={() => session.load()}>{t("Try Again")}</button>{/if}
         </Notice>
       {:else if session.loaded && !ready}
-        <Notice tone="look" title="No Model Yet" text="Install a model first. Then you can chat with it here."><a class="button" href="#/setup/4">Choose a Model</a></Notice>
+        <Notice tone="look" title={t("No Model Yet")} text={t("Install a model first. Then you can chat with it here.")}><a class="button" href="#/setup/4">{t("Choose a Model")}</a></Notice>
       {/if}
-      {#if session.unanswered && ready}<div><button class="button" onclick={() => session.answer()}>Answer This Again</button></div>{/if}
+      {#if session.unanswered && ready}<div><button class="button" onclick={() => session.answer()}>{t("Answer This Again")}</button></div>{/if}
     </div>
     <form class="write" onsubmit={send}>
-      <textarea class="field" rows="2" bind:value={draft} onkeydown={typed} placeholder="Write a message" aria-label="Message"></textarea>
+      <textarea class="field" rows="2" bind:value={draft} onkeydown={typed} placeholder={t("Write a message")} aria-label={t("Message")}></textarea>
       {#if session.live}
-        <button class="button" type="button" onclick={() => session.stop()}><Square size={16} aria-hidden="true" /> Stop</button>
+        <button class="button" type="button" onclick={() => session.stop()}><Square size={16} aria-hidden="true" /> {t("Stop")}</button>
       {:else}
-        <button class="button main" disabled={!draft.trim() || !ready || session.sending}><SendHorizontal size={18} aria-hidden="true" /> Send</button>
+        <button class="button main" disabled={!draft.trim() || !ready || session.sending}><SendHorizontal size={18} aria-hidden="true" /> {t("Send")}</button>
       {/if}
-      <label class="small soft"><input type="checkbox" bind:checked={session.think} /> <span>Think first. Slower, but better for hard questions. Some models can't, and some always do.</span></label>
+      <label class="small soft"><input type="checkbox" bind:checked={session.think} /> <span>{t("Think first. Slower, but better for hard questions. Some models can't, and some always do.")}</span></label>
     </form>
   </section>
 </div>
@@ -164,8 +166,8 @@
   section { --side: max(1.5rem, calc((100% - 48rem) / 2)); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .top { padding: 1rem 1.5rem; }
   h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
-  .top label { flex-wrap: nowrap; color: var(--soft); }
-  .top label .field { width: auto; color: var(--ink); }
+  .model { flex-wrap: nowrap; color: var(--soft); }
+  .model :global(.select) { width: auto; max-width: 18rem; color: var(--ink); }
   .messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 1.5rem; padding: 1.25rem var(--side) 2rem; mask-image: linear-gradient(transparent, #000 1.25rem calc(100% - 2rem), transparent); }
   .messages p { white-space: pre-wrap; overflow-wrap: anywhere; }
   .mine { align-self: flex-end; max-width: 80%; padding: 0.75rem 1.25rem; border-radius: 1.375rem 1.375rem 0.375rem; background: linear-gradient(var(--act), var(--act-deep)); color: var(--on-act); }

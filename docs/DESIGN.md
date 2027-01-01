@@ -37,6 +37,7 @@ Android colours the layer `icon_mono` after the wallpaper, if the home screen ha
 ## Shapes and motion
 - **The villa** (`House.svelte`) on the desktop and the website, **the gate** (`Gate.kt`) in AIDIter. On empty screens and the start of the setup. Their light breathes only while an answer is awaited; then it means "your AI is getting ready".
 - Desktop: cards with large round corners, buttons like pills, switches instead of boxes to tick. A new screen comes up part by part (`.arrive`), once, in under a second.
+- Choosing one from a list on the desktop: `Select.svelte`, never the system's `<select>`, whose list has foreign colours and letters. The one under the pointer is on a brass wash, the chosen one has a brass tick. A long list stands in two columns. The website has the same look in a sheet (`pick` in `parts.js`), which also suits a thumb.
 - Android: Material 3 Expressive. Its shapes, springy motion, loading sign and wavy progress are used as they are; what to do is at the bottom, near the thumb.
 - Nothing moves without end, except while something is awaited. "Less motion" in the system switches all movement off.
 - No blur behind glass: it is slow in the Linux window without a strong graphics card.

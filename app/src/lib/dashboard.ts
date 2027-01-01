@@ -1,3 +1,4 @@
+import { t } from "./language.svelte";
 import { invoke } from "@tauri-apps/api/core";
 import { real } from "./computer";
 import { ENGINES, type EngineId } from "./engines";
@@ -29,25 +30,25 @@ export function sum({ readings: { card, memory_used_mib: used, memory_mib: memor
   const look = (title: string, text: string, link?: Finding["link"]): Finding => ({ tone: "look", title, text, link });
   const model = loaded[0];
   const name = ENGINES[model?.engine ?? chosen].name;
-  if (engine === "missing") return look("Ollama Isn't Installed", "It's the program that runs your AI.", ["Install Ollama", "#/setup/3"]);
+  if (engine === "missing") return look(t("Ollama Isn't Installed"), t("It's the program that runs your AI."), [t("Install Ollama"), "#/setup/3"]);
   // The dashboard shows the update itself here.
-  if (engine === "outdated") return look("A Small Update Is Needed", "The parts that run Ollama are from an earlier version of AIDirectio.");
-  if (!drive) return look("The Folder for Models Is Missing", "The drive with your models doesn't seem to be connected. Connect it, or change the folder.", ["Go to Engines and Models", "#/models"]);
-  if (engine === "failed") return look("Ollama Couldn't Start", "It tries again with your next question. If this message stays, restart the computer.");
-  if (engine === "silent") return look("Ollama Doesn't Answer", "It may be busy loading a big model. If this message stays, restart the computer.");
-  if (card?.celsius && card.celsius >= 88) return look("Your Graphics Card Is Very Hot", "It slows down by itself to protect itself. Check that nothing covers the fans and that air can get out.");
-  if (used && memory && used / memory > 0.95) return look("The Memory Is Almost Full", "Everything may become slow. Close other big programs, or free the memory a model uses.");
-  if (drive.free < 5e9) return look("The Drive with Your Models Is Almost Full", "Delete a model you don't need, or choose another folder.", ["Go to Engines and Models", "#/models"]);
-  if (model && card && !card.asleep && model.on_card === 0) return look(`${model.title} Doesn't Use Your Graphics Card`, "Other programs may fill its memory. Close them, free the model's memory below, and ask again.");
-  if (engine === "resting" && !model) return { tone: "private", title: "Everything Is Fine", text: `${name} is resting. It starts by itself with your next question.` };
-  return { tone: "private", title: "Everything Is Running Well", text: answering ? `${name} is writing an answer.` : model ? `${model.title} is ready to answer at once.` : `${name} is ready. The model loads with your next question.` };
+  if (engine === "outdated") return look(t("A Small Update Is Needed"), t("The parts that run Ollama are from an earlier version of AIDirectio."));
+  if (!drive) return look(t("The Folder for Models Is Missing"), t("The drive with your models doesn't seem to be connected. Connect it, or change the folder."), [t("Go to Engines and Models"), "#/models"]);
+  if (engine === "failed") return look(t("Ollama Couldn't Start"), t("It tries again with your next question. If this message stays, restart the computer."));
+  if (engine === "silent") return look(t("Ollama Doesn't Answer"), t("It may be busy loading a big model. If this message stays, restart the computer."));
+  if (card?.celsius && card.celsius >= 88) return look(t("Your Graphics Card Is Very Hot"), t("It slows down by itself to protect itself. Check that nothing covers the fans and that air can get out."));
+  if (used && memory && used / memory > 0.95) return look(t("The Memory Is Almost Full"), t("Everything may become slow. Close other big programs, or free the memory a model uses."));
+  if (drive.free < 5e9) return look(t("The Drive with Your Models Is Almost Full"), t("Delete a model you don't need, or choose another folder."), [t("Go to Engines and Models"), "#/models"]);
+  if (model && card && !card.asleep && model.on_card === 0) return look(t("{title} Doesn't Use Your Graphics Card", { title: model.title }), t("Other programs may fill its memory. Close them, free the model's memory below, and ask again."));
+  if (engine === "resting" && !model) return { tone: "private", title: t("Everything Is Fine"), text: t("{name} is resting. It starts by itself with your next question.", { name }) };
+  return { tone: "private", title: t("Everything Is Running Well"), text: answering ? t("{name} is writing an answer.", { name }) : model ? t("{title} is ready to answer at once.", { title: model.title }) : t("{name} is ready. The model loads with your next question.", { name }) };
 }
 
 /** Where a loaded model is, in plain words. */
 export function place({ size, on_card }: InMemory): string {
-  if (!on_card) return "All of it is in the computer's memory";
-  if (on_card >= size) return "All of it is on the graphics card";
-  return `${Math.max(1, Math.min(99, Math.round((on_card / size) * 100)))}% is on the graphics card, the rest in the computer's memory`;
+  if (!on_card) return t("All of it is in the computer's memory.");
+  if (on_card >= size) return t("All of it is on the graphics card.");
+  return t("{share}% is on the graphics card, the rest in the computer's memory.", { share: Math.max(1, Math.min(99, Math.round((on_card / size) * 100))) });
 }
 
 /** Made-up numbers for the design preview in a web browser. */

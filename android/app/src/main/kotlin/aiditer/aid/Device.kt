@@ -29,8 +29,9 @@ fun lookAt(context: Context): Device {
     val none = context.getString(R.string.unknown)
     val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
     val disk = StatFs(context.filesDir.path)
+    val spoken = context.spoken()
     val size = { bytes: Long -> Formatter.formatShortFileSize(context, bytes) }
-    val ram = { bytes: Long -> String.format(Locale.US, "%.1f GB", bytes / GIB) }
+    val ram = { bytes: Long -> context.getString(R.string.gb, String.format(spoken, "%.1f", bytes / GIB)) }
     val about = runCatching { File("/proc/cpuinfo").readText() }.getOrDefault("")
     val speedups = speedups(about)
     val chip = if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != Build.UNKNOWN) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
@@ -45,7 +46,7 @@ fun lookAt(context: Context): Device {
         ),
         listOf(
             Fact(R.string.chip, chip.ifBlank { none }),
-            Fact(R.string.cores, cores(speeds(), Runtime.getRuntime().availableProcessors())),
+            Fact(R.string.cores, cores(speeds(), Runtime.getRuntime().availableProcessors(), spoken)),
             Fact(R.string.kind, Build.SUPPORTED_ABIS.firstOrNull() ?: none),
             Fact(R.string.speedups, speedups.joinToString { context.getString(it) }.ifEmpty { context.getString(R.string.speedups_none) }),
             Fact(R.string.graphics, graphics.ifBlank { none }),
@@ -86,11 +87,11 @@ private fun speeds(): List<Long> = File("/sys/devices/system/cpu").listFiles { f
     .mapNotNull { runCatching { File(it, "cpufreq/cpuinfo_max_freq").readText().trim().toLong() }.getOrNull() }
 
 /** Such as "8 (1 × 3.3 GHz, 7 × 2.2 GHz)". */
-internal fun cores(speeds: List<Long>, all: Int): String {
+internal fun cores(speeds: List<Long>, all: Int, spoken: Locale): String {
     // Below 100 MHz it is no real answer.
     if (speeds.size != all || speeds.any { it < 100_000 }) return "$all"
     val groups = speeds.groupingBy { it }.eachCount().toSortedMap(reverseOrder())
-    return groups.entries.joinToString(", ", "$all (", ")") { (speed, count) -> String.format(Locale.US, "%d × %.1f GHz", count, speed / 1e6) }
+    return groups.entries.joinToString(", ", "$all (", ")") { (speed, count) -> String.format(spoken, "%d × %.1f GHz", count, speed / 1e6) }
 }
 
 /** Name of the graphics chip and its version of OpenGL. Only drawing tells, so this draws on nothing for a moment. */

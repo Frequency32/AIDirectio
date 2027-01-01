@@ -89,7 +89,7 @@ test("names the most important problem", async () => {
     if (found.link) expect(wrongWords(found.link[0])).toEqual([]);
   }
   expect([0, 1, 3.999e9, 4e9].map((on_card) => place({ ...model, on_card }))).toEqual([
-    "All of it is in the computer's memory", "1% is on the graphics card, the rest in the computer's memory",
-    "99% is on the graphics card, the rest in the computer's memory", "All of it is on the graphics card",
+    "All of it is in the computer's memory.", "1% is on the graphics card, the rest in the computer's memory.",
+    "99% is on the graphics card, the rest in the computer's memory.", "All of it is on the graphics card.",
   ]);
 });

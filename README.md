@@ -11,6 +11,7 @@ AIDirectio sets up a private AI on a Linux computer and lets your own phone, tab
 - **Three engines:** Ollama, llama.cpp and KoboldCpp, all without access to the internet or your files.
 - **Private chats,** encrypted on your disk, with the key in your system's password store.
 - **From anywhere:** through our Android app AIDIter, or a web app for iPhone, iPad and other computers. Only devices you allow get in, and nothing is opened on your router.
+- **Nine languages:** English, German, French, Spanish (Spain and Latin America), Portuguese (Portugal and Brazil) and Chinese (simplified and traditional).
 
 ## What You Need
 - Fedora, Debian, Ubuntu or Arch on a 64-bit Intel or AMD computer

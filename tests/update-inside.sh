@@ -21,6 +21,8 @@ case "$ID" in
 esac >/tmp/setup 2>&1 || { echo "$PRETTY_NAME: couldn't be prepared"; tail -5 /tmp/setup; exit 1; }
 echo "$PRETTY_NAME: $(is)"
 next=$(basename /new/*.deb | cut -d_ -f2)
+# The same as it is read from a picture, where a dot is easily lost.
+as_read=$(sed 's/\./.\\?/g' <<<"$next")
 # Only the question for the password is played: this one always says yes.
 rm -f /usr/bin/pkexec
 cat > /usr/bin/pkexec <<'END'
@@ -71,12 +73,12 @@ end() { pkill -x aidirectio; sleep 1; rm -rf /home/tester/.cache/*/newest-releas
 asked() { [ -e /tmp/asked ]; }
 
 start; good "the window opens" shows "Security"
-bad "a list without its signature is no news" grep -qi "$next .s Ready" /tmp/words
+bad "a list without its signature is no news" grep -qi "$as_read *.s Ready" /tmp/words
 end; mv /web/later /web/SHA256SUMS.sig
 printf 'x' >> /web/SHA256SUMS; start; shows Security; sleep 2; read_screen > /tmp/words
-bad "nor is one that was changed" grep -qi "$next .s Ready" /tmp/words
+bad "nor is one that was changed" grep -qi "$as_read *.s Ready" /tmp/words
 end; cp /new/SHA256SUMS /web/
-start; good "says that a new version is ready" shows "$next .s Ready"; picture 1-ready
+start; good "says that a new version is ready" shows "$as_read *.s Ready"; picture 1-ready
 shopt -s nullglob
 for one in /web/*.{rpm,deb,zst}; do printf x >> "$one"; done
 click; good "refuses a changed package" shows "Genuine"; picture 2-changed
@@ -111,7 +113,7 @@ xdotool key Tab Tab Tab; sleep 1; xdotool key space
 good "looks for updates when asked" shows "You have the newest"; picture 5b-newest
 # The daily look, Show Log.
 xdotool key Tab Tab; sleep 1; xdotool key space; good "shows the log" shows "Only problems"; picture 5c-log
-good "with the version" grep -q "$next" /tmp/words; good "and what happened" grep -q "$next started" $H/.cache/$I/log
+good "with the version" grep -q "$as_read" /tmp/words; good "and what happened" grep -q "$next started" $H/.cache/$I/log
 bad "but not who the user is" grep -qi tester /tmp/words
 good "it can be copied" press Copy; good "and says so" shows "opied\|Co *ed"
 xdotool key Escape; sleep 1; xdotool key Tab Tab; sleep 1; xdotool key space; sleep 1

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "options",
-  "description": "The windows with an engine's advanced options. They may read and save those, and nothing else.",
+  "description": "The windows with an engine's advanced options. They may read and save those and see which language to use, and nothing else.",
   "windows": ["options-*"],
-  "permissions": ["allow-engine-options", "allow-save-engine-options"]
+  "permissions": ["allow-language", "allow-engine-options", "allow-save-engine-options"]
 }

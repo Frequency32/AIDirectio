@@ -1,3 +1,4 @@
+import { w } from "./language.svelte";
 import { invoke } from "@tauri-apps/api/core";
 import { real } from "./computer";
 
@@ -26,9 +27,9 @@ const desktop: Backend = {
 };
 
 export const SAFETY: Record<Safety, string> = {
-  "quantum-safe": "Quantum-safe connection",
-  ordinary: "Ordinary encryption: update Tailscale on this device",
-  unknown: "No connection yet",
+  "quantum-safe": w("Quantum-safe connection"),
+  ordinary: w("Ordinary encryption: update Tailscale on this device"),
+  unknown: w("No connection yet"),
 };
 
 /** Made-up states for the design preview and the tests. */

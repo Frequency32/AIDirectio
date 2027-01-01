@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./language.svelte";
   import { onMount, type Snippet } from "svelte";
 
   // A small window over the page. Esc, a click beside it and its Close button all end it.
@@ -14,7 +15,7 @@
   <div class="inside">
     <h2 {id}>{title}</h2>
     {@render children()}
-    <button class="button" bind:this={end} onclick={() => box.close()}>Close</button>
+    <button class="button" bind:this={end} onclick={() => box.close()}>{t("Close")}</button>
   </div>
 </dialog>
 

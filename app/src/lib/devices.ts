@@ -1,3 +1,4 @@
+import { many, t } from "./language.svelte";
 import { invoke } from "@tauri-apps/api/core";
 import { real } from "./computer";
 import { sample as sampleTailscale, backend as tailscale, type State as Network } from "./tailscale";
@@ -52,13 +53,13 @@ const desktop: Backend = {
 /** Why a name can't be used, or nothing. The helper checks it again. */
 export function wrongName(name: string): string | undefined {
   if (/^(?!-)[a-z0-9-]{1,30}(?<!-)$/.test(name)) return undefined;
-  return "Use 1 to 30 small letters, digits or hyphens, with no hyphen at the start or end.";
+  return t("Use 1 to 30 small letters, digits or hyphens, with no hyphen at the start or end.");
 }
 
 export function when(seconds: number, now = Date.now() / 1000): string {
   const days = Math.floor((now - seconds) / 86400);
-  if (days < 1) return now - seconds < 3600 ? "in the last hour" : "in the last 24 hours";
-  return days === 1 ? "yesterday" : `${days} days ago`;
+  if (days < 1) return now - seconds < 3600 ? t("in the last hour") : t("in the last 24 hours");
+  return days === 1 ? t("yesterday") : many(days, "{count} day ago", "{count} days ago");
 }
 
 /** Made-up devices for the design preview and the tests. */

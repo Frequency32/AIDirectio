@@ -2,6 +2,14 @@
 Type=Application
 Name=AIDirectio
 Comment=Private AI at home, reachable from anywhere
+Comment[de]=Private KI zu Hause, von überall erreichbar
+Comment[es]=IA privada en casa, accesible desde cualquier lugar
+Comment[fr]=Une IA privée chez vous, accessible de partout
+Comment[pt]=IA privada em casa, acessível em qualquer lugar
+Comment[pt_BR]=IA privada em casa, acessível de qualquer lugar
+Comment[zh_CN]=在家中运行的私有 AI，随时随地可用
+Comment[zh_TW]=在家中執行的私人 AI，隨時隨地可用
+Comment[zh_HK]=在家中執行的私人 AI，隨時隨地可用
 Exec=aidirectio
 Icon=aidirectio
 Categories=Utility;

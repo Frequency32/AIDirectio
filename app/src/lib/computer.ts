@@ -1,3 +1,4 @@
+import { num, say, t } from "./language.svelte";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Tone } from "./sample";
 
@@ -18,69 +19,71 @@ export const real = isTauri();
 export const checkComputer = () => invoke<Report>("check_computer");
 export const openGuide = (guide: Guide) => invoke<boolean>("open_guide", { guide });
 
-export const gigabytes = (mib: number | null) => (mib === null ? "Unknown" : `${Math.round(mib / 1024)} GB`);
+export const gigabytes = (mib: number | null) => (mib === null ? t("Unknown") : t("{size} GB", { size: num(Math.round(mib / 1024)) }));
 
 /** A step is words, or a command to type in a terminal. */
 export type Step = string | { command: string };
 export type Finding = { tone: Tone; title: string; text: string; steps: Step[] };
 
-const RESTART = "Restart the computer, then check again.";
 
 /** What a report means, in plain words, and how to fix it. */
 export function explain({ system, card, driver, guide }: Report): Finding {
-  const name = card?.name ?? "Your NVIDIA card";
+  const name = card?.name ?? t("Your NVIDIA card");
+  const version = card?.driver_version ?? "?";
+  const restart = t("Restart the computer, then check again.");
   const look = (title: string, text: string, steps: Step[] = []): Finding => ({ tone: "look", title, text, steps });
   // Without a guide for this Linux version, say so instead of leaving the user with nothing.
-  const unknown = guide ? "" : " We don't have a guide for this Linux version yet.";
+  const unknown = guide ? "" : t("We don't have a guide for this Linux version yet.");
   switch (driver) {
     case "ready": {
-      const memory = card?.memory_mib ? ` with ${gigabytes(card.memory_mib)} of its own memory` : "";
-      const nap = card?.asleep ? " It was asleep to save power, which is normal." : "";
-      return { tone: "private", title: "Your Graphics Card Is Ready", text: `${name}${memory}. Its driver works (version ${card?.driver_version}).${nap}`, steps: [] };
+      const works = t("Its driver works (version {version}).", { version });
+      const what = card?.memory_mib ? t("{name} with {memory} of its own memory.", { name, memory: gigabytes(card.memory_mib) }) : `${name}.`;
+      return { tone: "private", title: t("Your Graphics Card Is Ready"), text: say(what, works, card?.asleep && t("It was asleep to save power, which is normal.")), steps: [] };
     }
     case "no-card":
-      return look("No NVIDIA Card Found", "AI will run on the processor. It works, but answers arrive slowly, so smaller models suit it best. If your laptop does have an NVIDIA card, check that it isn't switched off.");
+      return look(t("No NVIDIA Card Found"), t("AI will run on the processor. It works, but answers arrive slowly, so smaller models suit it best. If your laptop does have an NVIDIA card, check that it isn't switched off."));
     case "card-too-old":
-      return look("Your Graphics Card Is Too Old for AI", `AI engines no longer support ${card?.name ?? "this card"}. AI will run on the processor instead, which is slower.`);
+      return look(t("Your Graphics Card Is Too Old for AI"), t("AI engines no longer support {name}. AI will run on the processor instead, which is slower.", { name: card?.name ?? t("this card") }));
     case "missing":
-      return look("Your Card Needs NVIDIA's Driver", `${name} is there, but AI can't use it without NVIDIA's own driver.${unknown}`, install(system.family, system.secure_boot, card?.generation === "current"));
+      return look(t("Your Card Needs NVIDIA's Driver"), say(t("{name} is there, but AI can't use it without NVIDIA's own driver.", { name }), unknown), install(system.family, system.secure_boot, card?.generation === "current"));
     case "restart":
-      return look("Restart to Finish a Driver Update", "The driver was installed or updated, but it isn't in use yet.", [RESTART]);
+      return look(t("Restart to Finish a Driver Update"), t("The driver was installed or updated, but it isn't in use yet."), [restart]);
     case "other-kernel":
-      return look("The Driver Doesn't Match the Running System", `Linux was probably updated, and the driver is ready for a different version of it.${unknown}`, [RESTART, ...(guide ? ["If this message comes back, the driver has to be installed again. The official guide explains how."] : [])]);
+      return look(t("The Driver Doesn't Match the Running System"), say(t("Linux was probably updated, and the driver is ready for a different version of it."), unknown), [restart, ...(guide ? [t("If this message comes back, the driver has to be installed again. The official guide explains how.")] : [])]);
     case "blocked":
-      return look("Secure Boot Is Probably Blocking the Driver", `The driver is installed, but your computer doesn't trust it yet. You approve it once, during a restart.${unknown}`, approve(system.family));
+      return look(t("Secure Boot Is Probably Blocking the Driver"), say(t("The driver is installed, but your computer doesn't trust it yet. You approve it once, during a restart."), unknown), approve(system.family));
     case "not-running":
-      return look("The Driver Is Installed but Not Running", `Often a restart is all it takes.${unknown}`, [RESTART, ...(guide ? ["If this message comes back, follow the official guide."] : [])]);
+      return look(t("The Driver Is Installed but Not Running"), say(t("Often a restart is all it takes."), unknown), [restart, ...(guide ? [t("If this message comes back, follow the official guide.")] : [])]);
     case "incomplete":
-      return look("One Part of the Driver Is Missing", `The driver runs, but the part that AI uses (called CUDA) isn't installed.${unknown}`, system.family === "fedora" ? [{ command: "sudo dnf install xorg-x11-drv-nvidia-cuda" }, "Check again."] : []);
+      return look(t("One Part of the Driver Is Missing"), say(t("The driver runs, but the part that AI uses (called CUDA) isn't installed."), unknown), system.family === "fedora" ? [{ command: "sudo dnf install xorg-x11-drv-nvidia-cuda" }, t("Check again.")] : []);
     case "outdated":
-      return look("Your Driver Is Too Old for AI", `You have version ${card?.driver_version}. AI engines need a newer one.${unknown}`, ["Install your system's updates, restart, then check again."]);
+      return look(t("Your Driver Is Too Old for AI"), say(t("You have version {version}. AI engines need a newer one.", { version }), unknown), [t("Install your system's updates, restart, then check again.")]);
     case "silent":
-      return look("Your Card Isn't Answering", `The driver runs, but ${card?.name ?? "the card"} didn't answer.${unknown}`, [RESTART]);
+      return look(t("Your Card Isn't Answering"), say(t("The driver runs, but {name} didn't answer.", { name: card?.name ?? t("the card") }), unknown), [restart]);
   }
 }
 
 // Commands appear only where the official guide gives a short, safe path for the card. Otherwise the guide itself is
 // the answer. Sources: rpmfusion.org, ubuntu.com, archlinux.org/news (December 2025).
 function install(family: Family, secureBoot: boolean, current: boolean): Step[] {
-  if (!current) return ["Your card needs NVIDIA's older 580 driver series. The official guide explains how to get it."];
+  const restart = t("Restart the computer, then check again.");
+  if (!current) return [t("Your card needs NVIDIA's older 580 driver series. The official guide explains how to get it.")];
   if (family === "fedora") return [
-    ...(secureBoot ? ["Your computer uses Secure Boot. Follow the guide's Secure Boot page first, or the screen may stay black."] : []),
-    "Turn on the RPM Fusion software source, as the guide shows.",
+    ...(secureBoot ? [t("Your computer uses Secure Boot. Follow the guide's Secure Boot page first, or the screen may stay black.")] : []),
+    t("Turn on the RPM Fusion software source, as the guide shows."),
     { command: "sudo dnf update" },
-    "If the update installed a new kernel, restart before you go on.",
+    t("If the update installed a new kernel, restart before you go on."),
     { command: "sudo dnf install akmod-nvidia xorg-x11-drv-nvidia-cuda" },
-    "Wait about 5 minutes while the driver is prepared. It's done when this shows a version number:",
+    t("Wait about 5 minutes while the driver is prepared. It's done when this shows a version number:"),
     { command: "modinfo -F version nvidia" },
-    RESTART,
+    restart,
   ];
-  if (family === "ubuntu") return [{ command: "sudo apt update && sudo apt upgrade" }, { command: "sudo ubuntu-drivers install" }, RESTART];
+  if (family === "ubuntu") return [{ command: "sudo apt update && sudo apt upgrade" }, { command: "sudo ubuntu-drivers install" }, restart];
   if (family === "arch") return [
-    ...(secureBoot ? ["Your computer uses Secure Boot. Read the guide first: Arch needs extra steps for it."] : []),
-    "This is for the standard Arch kernel. For any other kernel, follow the guide.",
+    ...(secureBoot ? [t("Your computer uses Secure Boot. Read the guide first: Arch needs extra steps for it.")] : []),
+    t("This is for the standard Arch kernel. For any other kernel, follow the guide."),
     { command: "sudo pacman -Syu nvidia-open" },
-    RESTART,
+    restart,
   ];
   return [];
 }
@@ -90,9 +93,9 @@ function approve(family: Family): Step[] {
   return [
     { command: "sudo dnf install kmodtool akmods mokutil openssl" },
     { command: "sudo kmodgenca -a" },
-    "Choose a password when this asks for one. You need it once, after the restart:",
+    t("Choose a password when this asks for one. You need it once, after the restart:"),
     { command: "sudo mokutil --import /etc/pki/akmods/certs/public_key.der" },
-    "Restart. On the blue screen choose Enroll MOK, Continue, Yes, and type the password. The keyboard acts like an American one there.",
-    "Check again.",
+    t("Restart. On the blue screen choose Enroll MOK, Continue, Yes, and type the password. The keyboard acts like an American one there."),
+    t("Check again."),
   ];
 }

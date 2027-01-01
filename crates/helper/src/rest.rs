@@ -52,7 +52,7 @@ impl Installer {
         if revision.trim() == REVISION || installed_below(&self.root).as_deref() != Some(VERSION) {
             return Ok(());
         }
-        let resting = !(self.run)("systemctl", &["is-enabled", "--quiet", GATEWAY_SOCKET]);
+        let resting = !self.attempt("systemctl", &["is-enabled", "--quiet", GATEWAY_SOCKET]);
         let result = match self.update() {
             // The update that the window started. It brings the services along itself.
             Err(Problem::Busy) => return Ok(()),
@@ -68,7 +68,7 @@ impl Installer {
     /// The services start when somebody asks at their sockets.
     pub(crate) fn open_sockets(&self) -> Result<(), Problem> {
         // After some failures in a row, systemd refuses to start a service for a while.
-        (self.run)(
+        self.attempt(
             "systemctl",
             &["reset-failed", GATEWAY_SOCKET, GATEWAY, SOCKET, BRIDGE, OLLAMA],
         );
@@ -78,7 +78,7 @@ impl Installer {
         }
         self.must("systemctl", &["enable", "--now", SOCKET, GATEWAY_SOCKET])?;
         for extra in self.extras() {
-            (self.run)("systemctl", &["reset-failed", &extra.socket(), &extra.service()]);
+            self.attempt("systemctl", &["reset-failed", &extra.socket(), &extra.service()]);
             self.must("systemctl", &["enable", "--now", &extra.socket()])?;
         }
         Ok(())
@@ -167,7 +167,9 @@ mod tests {
         // After exiting the program, everything is off again in the end.
         fs::write(&revision, "1").unwrap();
         let run = installer.run;
-        installer.run = Box::new(move |program, words| run(program, words) && words[0] != "is-enabled");
+        installer.run = Box::new(move |program, words| {
+            run(program, words).and((words[0] != "is-enabled").then_some(()).ok_or_else(String::new))
+        });
         installer.follow().unwrap();
         assert_eq!(fs::read_to_string(&revision).unwrap(), REVISION);
         let ran = computer.ran.take();

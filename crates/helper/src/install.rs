@@ -3,7 +3,7 @@
 use std::{
     fmt,
     fs::{self, DirBuilder, File, OpenOptions, Permissions},
-    io::{self, Read, Seek, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     os::unix::{
         fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
         net::UnixStream,
@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 
-use rustix::fs::{FlockOperation, flock, statvfs};
+use rustix::fs::{FlockOperation, MemfdFlags, flock, memfd_create, statvfs};
 use sha2::{Digest, Sha256};
 
 use crate::{
@@ -105,7 +105,8 @@ impl From<io::Error> for Problem {
     }
 }
 
-type Run = Box<dyn Fn(&str, &[&str]) -> bool>;
+/// What the program complained about, if it failed.
+type Run = Box<dyn Fn(&str, &[&str]) -> Result<(), String>>;
 type Ask = Box<dyn Fn(&Path, &str) -> io::Result<String>>;
 /// The user and group, the action, and the folders.
 type AsUser = Box<dyn Fn((u32, u32), &str, &[&Path]) -> Result<(), Problem>>;
@@ -122,7 +123,7 @@ pub struct Installer {
     files: fn(Extra) -> Vec<(u64, String)>,
     /// Finds this system's package in a signed list.
     package: fn(&[u8], &[u8], &Path) -> Option<Package>,
-    /// Runs a system program and tells whether it succeeded.
+    /// Runs a system program. Use it through `must` or `attempt`.
     pub(crate) run: Run,
     /// What Tailscale says about the private network.
     pub(crate) network: Box<dyn Fn() -> String>,
@@ -274,7 +275,7 @@ impl Installer {
         let (user, group) = self.ollama_user()?;
         std::os::unix::fs::chown(&work, Some(user), Some(group))?;
         let (work_path, program) = (work.to_string_lossy(), program.to_string_lossy());
-        (self.run)("restorecon", &["-RF", &new.to_string_lossy()]);
+        self.attempt("restorecon", &["-RF", &new.to_string_lossy()]);
         let writable = format!("--property=ReadWritePaths={work_path}");
         let temporary = format!("--setenv=TMPDIR={work_path}");
         let home = format!("--setenv=HOME={work_path}");
@@ -317,14 +318,14 @@ impl Installer {
 
     fn clear_extra(&self, extra: Extra) -> Result<(), Problem> {
         let (service, socket) = (extra.service(), extra.socket());
-        (self.run)("systemctl", &["stop", &socket, &service]);
-        (self.run)("systemctl", &["disable", &socket]);
+        self.attempt("systemctl", &["stop", &socket, &service]);
+        self.attempt("systemctl", &["disable", &socket]);
         self.delete_extra_units(extra)?;
         delete(&self.at(PROGRAMS).join(extra.id()))?;
         delete(&self.at(CACHES).join(extra.id()))?;
         // Only if nothing else is in there.
         let _ = fs::remove_dir(self.at(CACHES));
-        (self.run)("systemctl", &["daemon-reload"]);
+        self.attempt("systemctl", &["daemon-reload"]);
         Ok(())
     }
 
@@ -451,7 +452,7 @@ impl Installer {
         // fails, the window offers it again.
         drop(lock);
         if installed_below(&self.root).is_some() {
-            (self.run)(
+            self.attempt(
                 "env",
                 &[&format!("SUDO_UID={}", self.owner), &format!("/{PACKAGED}"), "update"],
             );
@@ -629,7 +630,7 @@ impl Installer {
         let (programs, users) = (self.at(PROGRAMS), self.at(USERS_FILE));
         let mut labels = vec!["-RF".into(), programs.to_string_lossy(), users.to_string_lossy()];
         labels.extend(units.iter().map(Into::into));
-        (self.run)("restorecon", &labels.iter().map(AsRef::as_ref).collect::<Vec<_>>());
+        self.attempt("restorecon", &labels.iter().map(AsRef::as_ref).collect::<Vec<_>>());
 
         self.must("systemctl", &["daemon-reload"])?;
         self.open_sockets()?;
@@ -648,10 +649,10 @@ impl Installer {
     fn stop(&self) {
         // Fails if they aren't there, which is fine.
         for extra in Extra::ALL {
-            (self.run)("systemctl", &["stop", &extra.socket(), &extra.service()]);
+            self.attempt("systemctl", &["stop", &extra.socket(), &extra.service()]);
         }
-        (self.run)("systemctl", &["stop", PHONE_SOCKET]);
-        (self.run)("systemctl", &["stop", GATEWAY_SOCKET, GATEWAY, SOCKET, BRIDGE, OLLAMA]);
+        self.attempt("systemctl", &["stop", PHONE_SOCKET]);
+        self.attempt("systemctl", &["stop", GATEWAY_SOCKET, GATEWAY, SOCKET, BRIDGE, OLLAMA]);
     }
 
     pub fn remove(&self, models_too: bool) -> Result<(), Problem> {
@@ -665,10 +666,10 @@ impl Installer {
         self.stop();
         // Which devices were allowed.
         delete(&self.at(DEVICES))?;
-        (self.run)("systemctl", &["disable", SOCKET, GATEWAY_SOCKET]);
+        self.attempt("systemctl", &["disable", SOCKET, GATEWAY_SOCKET]);
         // Without Ollama, nobody looks after the models of the other engines.
         for extra in Extra::ALL {
-            (self.run)("systemctl", &["disable", &extra.socket()]);
+            self.attempt("systemctl", &["disable", &extra.socket()]);
             self.delete_extra_units(extra)?;
         }
         delete(&self.at(CACHES))?;
@@ -684,14 +685,14 @@ impl Installer {
         delete(&self.at(USERS_FILE))?;
         delete(&self.at(PROGRAMS))?;
         delete(&self.at(SOCKET_FILES))?;
-        (self.run)("systemctl", &["daemon-reload"]);
+        self.attempt("systemctl", &["daemon-reload"]);
         if models_too {
             delete(&self.at(MODELS))?;
             delete(&self.at(CHOICE))?;
             // Only if nothing else is in there.
             let _ = fs::remove_dir(self.at("var/lib/aidirectio"));
             for user in ["aidirectio-ollama", "aidirectio"] {
-                (self.run)("userdel", &[user]);
+                self.attempt("userdel", &[user]);
             }
         }
         Ok(())
@@ -724,14 +725,18 @@ impl Installer {
         Ok(fs::rename(new, path)?)
     }
 
+    /// Runs a program that has to succeed. If it doesn't, its own words are part of the problem.
     pub(crate) fn must(&self, program: &str, arguments: &[&str]) -> Result<(), Problem> {
-        if (self.run)(program, arguments) {
-            return Ok(());
-        }
-        Err(Problem::Step(format!(
-            "This didn't work: {program} {}",
-            arguments.join(" ")
-        )))
+        (self.run)(program, arguments).map_err(|why| {
+            let what = format!("This didn't work: {program} {}\n{why}", arguments.join(" "));
+            Problem::Step(what.trim_end().into())
+        })
+    }
+
+    /// Runs a program that may fail, such as stopping a service that isn't there. Its complaints would only worry
+    /// whoever reads along while the package is installed, so nobody sees them.
+    pub(crate) fn attempt(&self, program: &str, arguments: &[&str]) -> bool {
+        (self.run)(program, arguments).is_ok()
     }
 }
 
@@ -867,24 +872,40 @@ fn copy_and_hash(from: &mut impl Read, to: &mut impl Write) -> io::Result<(u64, 
 }
 
 /// Runs a system program by its full path, with none of the caller's settings.
-fn run(program: &str, arguments: &[&str]) -> bool {
+fn run(program: &str, arguments: &[&str]) -> Result<(), String> {
     let folders = ["/usr/bin", "/usr/sbin", "/bin", "/sbin"];
-    let Some(path) = folders
+    let path = folders
         .iter()
         .map(|folder| Path::new(folder).join(program))
         .find(|path| path.exists())
-    else {
-        return false;
+        .ok_or("It isn't installed.")?;
+    let try_it = || -> io::Result<Option<String>> {
+        // Not a pipe: something that goes on in the background could hold that open, and this would wait for it.
+        let mut said = File::from(memfd_create("said", MemfdFlags::CLOEXEC)?);
+        let status = Command::new(path)
+            .args(arguments)
+            .env_clear()
+            .env("LC_ALL", "C")
+            .env("PATH", "/usr/bin:/usr/sbin")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(said.try_clone()?)
+            .status()?;
+        if status.success() {
+            return Ok(None);
+        }
+        // The end says why.
+        let start = said.metadata()?.len().saturating_sub(4096);
+        said.seek(SeekFrom::Start(start))?;
+        let mut words = Vec::new();
+        said.read_to_end(&mut words)?;
+        Ok(Some(String::from_utf8_lossy(&words).trim().into()))
     };
-    Command::new(path)
-        .args(arguments)
-        .env_clear()
-        .env("LC_ALL", "C")
-        .env("PATH", "/usr/bin:/usr/sbin")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+    match try_it() {
+        Ok(None) => Ok(()),
+        Ok(Some(why)) => Err(why),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 fn ask(socket: &Path, path: &str) -> io::Result<String> {
@@ -958,7 +979,7 @@ pub(crate) mod tests {
                         fs::set_permissions(&launcher, Permissions::from_mode(0o6700)).unwrap();
                         fs::write(inside.join("lib.so"), "").unwrap();
                     }
-                    true
+                    Ok(())
                 }),
                 package: |list, _, _| {
                     let mut parts = std::str::from_utf8(list).ok()?.split(' ').map(String::from);
@@ -1056,6 +1077,25 @@ pub(crate) mod tests {
         "opt/aidirectio/ollama/VERSION",
         "opt/aidirectio/ollama/bin/ollama",
     ];
+
+    #[test]
+    fn only_what_matters_is_said() {
+        let computer = Computer::new("words");
+        let mut installer = computer.installer("");
+        installer.run = Box::new(run);
+        assert!(installer.attempt("true", &[]) && !installer.attempt("ls", &["/not/there"]));
+        assert!(installer.must("true", &[]).is_ok());
+        let said = installer.must("ls", &["/not/there"]).unwrap_err().to_string();
+        assert!(
+            said.starts_with("This didn't work: ls /not/there\nls: ") && said.ends_with("No such file or directory"),
+            "{said}"
+        );
+        let said = installer.must("not-a-program", &[]).unwrap_err().to_string();
+        assert_eq!(said, "This didn't work: not-a-program \nIt isn't installed.");
+        // Something left running in the background doesn't hold it up.
+        let began = std::time::Instant::now();
+        assert!(installer.attempt("sh", &["-c", "sleep 5 &"]) && began.elapsed().as_secs() < 3);
+    }
 
     #[test]
     fn a_new_version_is_installed_only_if_it_is_genuine_and_newer() {

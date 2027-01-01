@@ -7,7 +7,23 @@
   <vendor>AIDirectio</vendor>
   <action id="io.github.frequency32.aidirectio.helper">
     <description>Change AIDirectio's engines and services</description>
+    <description xml:lang="de">Engines und Dienste von AIDirectio ändern</description>
+    <description xml:lang="es">Cambiar los motores y servicios de AIDirectio</description>
+    <description xml:lang="fr">Modifier les moteurs et services d’AIDirectio</description>
+    <description xml:lang="pt">Alterar os motores e serviços do AIDirectio</description>
+    <description xml:lang="pt_BR">Alterar os motores e serviços do AIDirectio</description>
+    <description xml:lang="zh_CN">更改 AIDirectio 的引擎和服务</description>
+    <description xml:lang="zh_TW">變更 AIDirectio 的引擎和服務</description>
+    <description xml:lang="zh_HK">變更 AIDirectio 的引擎和服務</description>
     <message>AIDirectio wants to install, change or remove its engines or its way in for your devices</message>
+    <message xml:lang="de">AIDirectio möchte seine Engines oder den Zugang für deine Geräte installieren, ändern oder entfernen</message>
+    <message xml:lang="es">AIDirectio quiere instalar, cambiar o quitar sus motores o la entrada para tus dispositivos</message>
+    <message xml:lang="fr">AIDirectio veut installer, modifier ou supprimer ses moteurs ou l’accès pour vos appareils</message>
+    <message xml:lang="pt">O AIDirectio quer instalar, alterar ou remover os seus motores ou a entrada para os seus dispositivos</message>
+    <message xml:lang="pt_BR">O AIDirectio quer instalar, alterar ou remover os motores dele ou a entrada para seus dispositivos</message>
+    <message xml:lang="zh_CN">AIDirectio 想要安装、更改或移除它的引擎，或你的设备的访问通道</message>
+    <message xml:lang="zh_TW">AIDirectio 想要安裝、變更或移除它的引擎，或你的裝置的連入通道</message>
+    <message xml:lang="zh_HK">AIDirectio 想要安裝、變更或移除它的引擎，或你的裝置的連入通道</message>
     <icon_name>aidirectio</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
@@ -18,7 +34,23 @@
   </action>
   <action id="io.github.frequency32.aidirectio.switch">
     <description>Stop and start AIDirectio's services</description>
+    <description xml:lang="de">Dienste von AIDirectio stoppen und starten</description>
+    <description xml:lang="es">Detener e iniciar los servicios de AIDirectio</description>
+    <description xml:lang="fr">Arrêter et démarrer les services d’AIDirectio</description>
+    <description xml:lang="pt">Parar e iniciar os serviços do AIDirectio</description>
+    <description xml:lang="pt_BR">Parar e iniciar os serviços do AIDirectio</description>
+    <description xml:lang="zh_CN">停止和启动 AIDirectio 的服务</description>
+    <description xml:lang="zh_TW">停止和啟動 AIDirectio 的服務</description>
+    <description xml:lang="zh_HK">停止和啟動 AIDirectio 的服務</description>
     <message>AIDirectio wants to stop or start its services</message>
+    <message xml:lang="de">AIDirectio möchte seine Dienste stoppen oder starten</message>
+    <message xml:lang="es">AIDirectio quiere detener o iniciar sus servicios</message>
+    <message xml:lang="fr">AIDirectio veut arrêter ou démarrer ses services</message>
+    <message xml:lang="pt">O AIDirectio quer parar ou iniciar os seus serviços</message>
+    <message xml:lang="pt_BR">O AIDirectio quer parar ou iniciar os serviços dele</message>
+    <message xml:lang="zh_CN">AIDirectio 想要停止或启动它的服务</message>
+    <message xml:lang="zh_TW">AIDirectio 想要停止或啟動它的服務</message>
+    <message xml:lang="zh_HK">AIDirectio 想要停止或啟動它的服務</message>
     <icon_name>aidirectio</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

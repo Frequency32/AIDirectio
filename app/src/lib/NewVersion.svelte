@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { say, t } from "./language.svelte";
   import { onMount } from "svelte";
   import { session } from "./chat.svelte";
   import { cancelInstall } from "./ollama";
@@ -19,18 +20,18 @@
 {#if working || updates.news.state === "new"}
   <section aria-live="polite">
     {#if progress?.stage === "downloading"}
-      <p><strong>Downloading the new version.</strong> Next, your system asks for your password.</p>
-      <progress value={progress.bytes} max={progress.total} aria-label="Download progress"></progress>
-      <button class="button" onclick={() => cancelInstall()}>Stop</button>
+      <p><strong>{t("Downloading the new version.")}</strong> {t("Next, your system asks for your password.")}</p>
+      <progress value={progress.bytes} max={progress.total} aria-label={t("Download progress")}></progress>
+      <button class="button" onclick={() => cancelInstall()}>{t("Stop")}</button>
     {:else if working}
-      <p><strong>Installing.</strong> Type your password in the window that opens. After a minute or two, AIDirectio starts anew by itself.</p>
-      <progress aria-label="Installing"></progress>
+      <p><strong>{t("Installing.")}</strong> {t("Type your password in the window that opens. After a minute or two, AIDirectio starts anew by itself.")}</p>
+      <progress aria-label={t("Installing")}></progress>
     {:else if updates.news.state === "new"}
       <p>
         {#if updates.newsProblem}<strong>{updates.newsProblem[0]}.</strong> {updates.newsProblem[1]}
-        {:else}<strong>AIDirectio {updates.news.version} Is Ready.</strong> It's signed by its maker. {session.live ? "Wait until the answer is written." : "Your chats and models stay as they are."}{/if}
+        {:else}<strong>{t("AIDirectio {version} Is Ready.", { version: updates.news.version })}</strong> {say(t("It's signed by its maker."), session.live ? t("Wait until the answer is written.") : t("Your chats and models stay as they are."))}{/if}
       </p>
-      <button class="button main" disabled={!!updates.working || !!session.live} onclick={() => updates.renew()}>Update</button>
+      <button class="button main" disabled={!!updates.working || !!session.live} onclick={() => updates.renew()}>{t("Update")}</button>
     {/if}
   </section>
 {/if}

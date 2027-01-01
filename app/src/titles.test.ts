@@ -22,7 +22,16 @@ import updateSource from "./lib/Update.svelte?raw";
 import securitySource from "./lib/security.ts?raw";
 import dashboardSource from "./screens/Dashboard.svelte?raw";
 
-const TITLES = "h1, h2, h3, button, .button, nav a, .preview a, legend, dt, thead th, tbody th, figcaption, .steps .name, .tag, .stop strong";
+const TITLES = "h1, h2, h3, button:not([role=combobox]), .button, nav a, .preview a, legend, dt, thead th, tbody th, figcaption, .steps .name, .tag, .stop strong";
+
+/** The texts in quotation marks in a piece of code. */
+const texts = (code: string) => [...code.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(([, text = ""]) => text.replace(/\{\w+\}/g, "X"));
+
+/** The titles and buttons in a file: every text that goes through `t` or `many` in a heading, a button or a `title`. */
+const sourceTitles = (source: string) =>
+  [...source.matchAll(/<(h[1-3]|button)\b[^]*?<\/\1>/g), ...source.matchAll(/\btitle=\{[^}]*\}/g)].flatMap(([piece]) =>
+    [...piece.matchAll(/\b(?:t|many)\(((?:[^()]|\([^()]*\))*)\)/g)].flatMap(([, inside = ""]) => texts(inside.replace(/\{[^}]*\}\s*$/, ""))),
+  );
 
 test("the rule itself", () => {
   for (const good of ["Choose the Engine", "Away from Home", "What Is It For", "First-Time Setup", "Yes, Allow It", "llama.cpp", "Remove Ollama…", "Memory (GB)"]) expect(wrongWords(good)).toEqual([]);
@@ -64,9 +73,9 @@ test("every title, button and label on every screen follows it", () => {
   for (const one of [...Object.values(HOMES), ...findings] as { name: string; title: string; fix?: string }[]) for (const title of [one.name, one.title, one.fix ?? ""]) if (wrongWords(title).length) wrong.add(title);
   for (const problem of [...PROBLEMS, "unknown"]) for (const title of [explainProblem(problem)![0]]) if (wrongWords(title).length) wrong.add(title);
   // The install screen exists only in the desktop app, so its text is read from the file.
-  for (const [, title = ""] of (installSource + enginesSource + modelSource + addSource + chatSource + dashboardSource + awaySource + tailscaleSource + devicesSource).matchAll(/<(?:h[1-3]|button)[^>]*?(?:=> [^>]*?)?>([^<>{]+)</g)) if (wrongWords(title).length) wrong.add(title);
-  for (const [, title = ""] of (installSource + enginesSource + modelSource + addSource + chatSource + dashboardSource + awaySource + tailscaleSource + devicesSource).matchAll(/title="([^"]+)"/g)) if (wrongWords(title).length) wrong.add(title);
-  for (const [, title = ""] of (updateSource + newSource).matchAll(/(?:title="|<h2>|<button[^>]*?=> [^>]*>)([^"<>{]+)/g)) if (wrongWords(title).length) wrong.add(title);
-  for (const [, title = ""] of securitySource.matchAll(/add\("\w+", ["`]([^"`$]+)["`]/g)) if (wrongWords(title).length) wrong.add(title);
+  const pieces = [installSource, enginesSource, modelSource, addSource, chatSource, dashboardSource, awaySource, tailscaleSource, devicesSource, updateSource, newSource];
+  const found = pieces.flatMap((source) => sourceTitles(source));
+  expect(found.length).toBeGreaterThan(60);
+  for (const title of [...found, ...[...securitySource.matchAll(/add\("\w+", (?:t|w|many)\(([^;]*)/g)].flatMap(([, rest = ""]) => /^count|^\w+(?:\.\w+)*, "/.test(rest) ? texts(rest).slice(0, 2) : texts(rest).slice(0, 1))]) if (wrongWords(title).length) wrong.add(title);
   expect([...wrong].sort()).toEqual([]);
 });

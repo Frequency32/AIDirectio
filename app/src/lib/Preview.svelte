@@ -1,13 +1,14 @@
 <script lang="ts" generics="Option extends { name: string }">
+  import { t } from "./language.svelte";
   // Only in the design preview: switch between the results a real check could give.
   let { options, chosen = $bindable() }: { options: Option[]; chosen: Option } = $props();
 </script>
 
 <fieldset>
-  <legend class="small soft">Preview Another Result</legend>
+  <legend class="small soft">{t("Preview Another Result")}</legend>
   <div class="row">
     {#each options as option}
-      <button type="button" class="small" aria-pressed={option === chosen} onclick={() => (chosen = option)}>{option.name}</button>
+      <button type="button" class="small" aria-pressed={option === chosen} onclick={() => (chosen = option)}>{t(option.name)}</button>
     {/each}
   </div>
 </fieldset>

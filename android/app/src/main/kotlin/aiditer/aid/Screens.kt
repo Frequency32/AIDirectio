@@ -89,7 +89,10 @@ fun Screens(brain: Brain, unlock: () -> Unit, prove: (() -> Unit) -> Unit) {
             Step.Chat -> Chat(brain)
             Step.Settings -> SettingsPage(brain, prove)
             Step.Device -> DevicePage(brain)
-            Step.Welcome -> Page(null, MaterialShapes.Cookie12Sided, R.string.app_name, R.string.welcome_text, under = R.string.made_for) { Main(R.string.get_started, brain::begin) }
+            Step.Welcome -> Page(null, MaterialShapes.Cookie12Sided, R.string.app_name, R.string.welcome_text, under = R.string.made_for) {
+                Main(R.string.get_started, brain::begin)
+                LanguageButton()
+            }
             Step.NoLock -> NoLock()
             Step.Locked -> {
                 // Asks at once, but not before the app is in front: Android would drop the question. The button is for a second try.
@@ -194,6 +197,7 @@ private fun NoLock() {
     val context = LocalContext.current
     Page(R.drawable.lock, MaterialShapes.Cookie9Sided, R.string.no_lock, R.string.no_lock_text) {
         Main(R.string.open_settings) { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }
+        LanguageButton()
     }
 }
 

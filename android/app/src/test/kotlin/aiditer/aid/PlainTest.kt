@@ -6,6 +6,7 @@ import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -55,9 +56,9 @@ class PlainTest {
 
     @Test
     fun coresAndInstructionsAreRead() {
-        assertEquals("4 (1 × 3.3 GHz, 3 × 2.2 GHz)", cores(listOf(2_200_000, 3_302_400, 2_200_000, 2_200_000), 4))
-        assertEquals("8", cores(listOf(1), 8))
-        assertEquals("2", cores(listOf(0, 0), 2))
+        assertEquals("4 (1 × 3.3 GHz, 3 × 2.2 GHz)", cores(listOf(2_200_000, 3_302_400, 2_200_000, 2_200_000), 4, Locale.US))
+        assertEquals("8", cores(listOf(1), 8, Locale.US))
+        assertEquals("2", cores(listOf(0, 0), 2, Locale.US))
         assertEquals(listOf(R.string.dot), speedups("processor : 0\nFeatures\t: fp asimd asimddp sve\n"))
         assertEquals(emptyList<Int>(), speedups(""))
     }

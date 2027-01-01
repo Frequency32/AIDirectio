@@ -30,9 +30,11 @@
   --lacquer-brass: #dfc48b;
   --shadow: 0 1px 2px light-dark(#10201a0f, #0006), 0 12px 32px -16px light-dark(#10201a2e, #000c);
   --round: 1.25rem;
-  --title: "Marcellus", "Hanken Grotesk Variable", serif;
+  /* Our letters have no Chinese, so the system's follow, in the shape each script expects. */
+  --chinese: system-ui;
+  --title: "Marcellus", "Hanken Grotesk Variable", var(--chinese), serif;
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  font-family: "Hanken Grotesk Variable", system-ui, sans-serif;
+  font-family: "Hanken Grotesk Variable", var(--chinese), sans-serif;
   font-size: 16px;
   line-height: 1.55;
   color: var(--ink);
@@ -45,13 +47,18 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+/* Chinese titles in the same letters as the text, but stronger: thin ones are hard to read. */
+:root:lang(zh-Hans) { --chinese: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", system-ui; }
+:root:lang(zh-Hant) { --chinese: "Noto Sans CJK TC", "Noto Sans TC", "Source Han Sans TC", system-ui; }
+
 h1, h2 { font-family: var(--title); font-weight: 400; text-wrap: balance; }
+h1:lang(zh), h2:lang(zh) { font-weight: 500; }
 h1 { font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.005em; }
 h2 { font-size: 1.4375rem; line-height: 1.25; }
 h3 { font-size: 1rem; font-weight: 650; }
 p { max-width: 76ch; }
 a { color: var(--private); }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 ::selection { background: var(--brass); color: var(--card); }
 ::placeholder { color: var(--soft); opacity: 1; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
@@ -99,12 +106,6 @@ hr { width: 100%; margin: 0.5rem 0; border: 0; border-top: 1px solid var(--line)
   background: var(--raised);
 }
 .field:focus-visible { outline-offset: 0; border-color: var(--brass); }
-select.field {
-  appearance: none; padding-right: 2.5rem; cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--brass) 50%), linear-gradient(-45deg, transparent 50%, var(--brass) 50%);
-  background-position: right 1.25rem center, right 0.9375rem center; background-size: 0.3125rem 0.3125rem; background-repeat: no-repeat;
-}
-select option { background: var(--raised); color: var(--ink); }
 
 /* A choice between several, with the chosen one framed in brass. */
 .choice {
@@ -146,5 +147,5 @@ progress:indeterminate::-moz-progress-bar { background: none; }
 @keyframes arrive { from { opacity: 0; translate: 0 0.75rem; } }
 @keyframes search { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 @media (forced-colors: active) {
-  input[type="checkbox"], input[type="radio"], select.field, progress { appearance: auto; }
+  input[type="checkbox"], input[type="radio"], progress { appearance: auto; }
 }

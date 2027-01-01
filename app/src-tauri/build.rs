@@ -65,6 +65,8 @@ fn main() {
         "starts_at_login",
         "start_at_login",
         "delete_everything",
+        "language",
+        "choose_language",
         "after_closing",
         "exit_after_closing",
         "exit_program",

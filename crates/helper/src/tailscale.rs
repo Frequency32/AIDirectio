@@ -137,7 +137,7 @@ impl Installer {
             arguments.extend((!self.is_open()).then_some("--shields-up"));
         }
         // It usually ends before the user has signed in, which is no fault: the page is ready within a second or two.
-        (self.run)("tailscale", &arguments);
+        self.attempt("tailscale", &arguments);
         Ok(())
     }
 
@@ -151,8 +151,8 @@ impl Installer {
         // What stays open is closed below, once Tailscale is gone.
         let _ = self.shut();
         // Without the internet, only this computer forgets the sign-in.
-        (self.run)("timeout", &["20", "tailscale", "logout"]);
-        (self.run)("systemctl", &["disable", "--now", "tailscaled.service"]);
+        self.attempt("timeout", &["20", "tailscale", "logout"]);
+        self.attempt("systemctl", &["disable", "--now", "tailscaled.service"]);
         match system {
             System::Fedora => self.must("dnf", &["-y", "remove", "tailscale"])?,
             System::Apt(..) => self.apt(&["purge", "tailscale", "tailscale-archive-keyring"])?,
@@ -166,7 +166,7 @@ impl Installer {
         self.shut()?;
         match system {
             System::Fedora => {
-                (self.run)("rpmkeys", &["--delete", KEY_NAME]);
+                self.attempt("rpmkeys", &["--delete", KEY_NAME]);
                 delete(&self.at(DNF_LIST))?;
                 delete(&self.at(DNF_KEY))?;
             }
@@ -182,7 +182,7 @@ impl Installer {
             }
         }
         delete(self.at(OURS).parent().expect("it has a folder"))?;
-        (self.run)("systemctl", &["daemon-reload"]);
+        self.attempt("systemctl", &["daemon-reload"]);
         Ok(())
     }
 }
@@ -288,7 +288,7 @@ mod tests {
         let computer = computer("fails", "ID=fedora\n");
         let before = computer.files();
         let mut installer = computer.installer("");
-        installer.run = Box::new(|program, _| program != "dnf");
+        installer.run = Box::new(|program, _| (program != "dnf").then_some(()).ok_or_else(String::new));
         assert!(installer.install_tailscale().is_err());
         let mut after = computer.files();
         after.retain(|file| !file.ends_with("aidirectio-helper.lock"));

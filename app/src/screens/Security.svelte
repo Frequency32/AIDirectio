@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clock, t } from "../lib/language.svelte";
   import { onMount } from "svelte";
   import Notice from "../lib/Notice.svelte";
   import { backend as usual, headline, judge, type Backend, type Finding } from "../lib/security";
@@ -23,8 +24,8 @@
 
 <div class="stack wide arrive">
   <div class="row apart">
-    <h1>{checked ? headline(found, updates.needs.length > 0 || updates.news.state === "new") : "Checking Your Computer"}</h1>
-    <button class="button" disabled={checking || !!updates.working} onclick={() => check(true)}>{checking ? "Checking…" : "Check Again"}</button>
+    <h1>{checked ? headline(found, updates.needs.length > 0 || updates.news.state === "new") : t("Checking Your Computer")}</h1>
+    <button class="button" disabled={checking || !!updates.working} onclick={() => check(true)}>{checking ? t("Checking…") : t("Check Again")}</button>
   </div>
   {#if checked}
     <Update {updates} ended={() => check()} />
@@ -33,8 +34,8 @@
         {#if one.link}<a class="button" href={one.link[1]}>{one.link[0]}</a>{/if}
       </Notice>
     {/each}
-    <p class="small soft">Checked at {checked.toLocaleTimeString()}. This page finds common problems; it can't prove that a computer is safe.</p>
+    <p class="small soft">{t("Checked at {time}. This page finds common problems; it can't prove that a computer is safe.", { time: clock(checked) })}</p>
   {:else}
-    <p class="soft">This takes a moment.</p>
+    <p class="soft">{t("This takes a moment.")}</p>
   {/if}
 </div>

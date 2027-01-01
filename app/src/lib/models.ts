@@ -1,3 +1,4 @@
+import { num, t, w } from "./language.svelte";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Progress } from "./ollama";
 
@@ -33,12 +34,12 @@ export const addFoundModel = (number: number, tell: Tell) => told<void>("add_fou
 export const chooseModelsFolder = (tell: Tell) => told<boolean>("choose_models_folder", {}, tell);
 export const useDefaultFolder = (tell: Tell) => told<void>("use_default_folder", {}, tell);
 
-export const gb = (bytes: number) => (bytes < 1e8 ? `${Math.ceil(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
-export const sources: Record<Source, string> = { ollama: "Ollama", "hugging-face": "Hugging Face", file: "a file" };
-export const purposes: Record<Purpose, string> = { balanced: "Best Balance", fastest: "Fastest", smartest: "Smartest" };
+export const gb = (bytes: number) => (bytes < 1e8 ? t("{size} MB", { size: num(Math.ceil(bytes / 1e6)) }) : t("{size} GB", { size: num(bytes / 1e9, 1) }));
+export const sources: Record<Source, string> = { ollama: "Ollama", "hugging-face": "Hugging Face", file: w("a file") };
+export const purposes: Record<Purpose, string> = { balanced: w("Best Balance"), fastest: w("Fastest"), smartest: w("Smartest") };
 export const fits: Record<Fit, [tone: "private" | "look", text: string]> = {
-  card: ["private", "Fits your graphics card"],
-  shared: ["look", "Uses your computer's RAM, so it's slower"],
-  slow: ["look", "Slow on this computer"],
-  "too-big": ["look", "Needs more memory than you have"],
+  card: ["private", w("Fits your graphics card")],
+  shared: ["look", w("Uses your computer's RAM, so it's slower")],
+  slow: ["look", w("Slow on this computer")],
+  "too-big": ["look", w("Needs more memory than you have")],
 };

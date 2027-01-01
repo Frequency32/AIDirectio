@@ -7,6 +7,7 @@ use std::{
     thread,
 };
 
+use crate::language::say;
 use aidirectio_gateway::{
     engines::Engine,
     options::{self, Chosen, Setting},
@@ -83,19 +84,32 @@ pub fn open_engine_options(app: AppHandle, id: Engine) -> Result<(), &'static st
         let _ = window.unminimize();
         return window.set_focus().map_err(|_| "failed");
     }
-    let name = match id {
-        Engine::Ollama => "Ollama",
-        Engine::LlamaCpp => "llama.cpp",
-        Engine::KoboldCpp => "KoboldCpp",
-    };
     let page = WebviewUrl::App(format!("index.html#/options/{}", id.id()).into());
     WebviewWindowBuilder::new(&app, label, page)
-        .title(format!("{name}: Advanced Options"))
+        .title(title(id))
         .inner_size(720.0, 800.0)
         .min_inner_size(480.0, 400.0)
         .build()
         .map_err(|_| "failed")?;
     Ok(())
+}
+
+fn title(engine: Engine) -> String {
+    let name = match engine {
+        Engine::Ollama => "Ollama",
+        Engine::LlamaCpp => "llama.cpp",
+        Engine::KoboldCpp => "KoboldCpp",
+    };
+    say("{name}: Advanced Options").replace("{name}", name)
+}
+
+/// The language has changed.
+pub fn rename(app: &AppHandle) {
+    for (_, window) in app.webview_windows() {
+        if let Ok(engine) = engine_of(&window) {
+            let _ = window.set_title(&title(engine));
+        }
+    }
 }
 
 /// Without the main window, the others have no use.

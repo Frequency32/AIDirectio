@@ -7,6 +7,8 @@ License: GPL-3.0-only
 URL: https://github.com/Frequency32/AIDirectio
 ExclusiveArch: x86_64
 Requires: iproute, /usr/bin/pkexec, /usr/bin/xdg-open, systemd
+# The letters for Chinese, which not every system has.
+Recommends: default-fonts-cjk-sans
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 %global _build_id_links none
