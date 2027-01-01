@@ -70,7 +70,7 @@ fun Chats(brain: Brain, drawer: DrawerState, close: () -> Unit) {
             if (brain.hint.isNotEmpty()) Note(brain.hint)
             val shown = brain.found ?: brain.chats
             if (shown.isEmpty() && brain.unsaved.isEmpty() && brain.hint.isEmpty()) {
-                Text(stringResource(if (brain.found == null) R.string.no_chats else R.string.nothing_found), Modifier.padding(12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (brain.found == null) (if (brain.onPhone) R.string.no_chats_phone else R.string.no_chats) else R.string.nothing_found), Modifier.padding(12.dp), MaterialTheme.colorScheme.onSurfaceVariant)
             }
             LazyColumn(Modifier.weight(1f)) {
                 items(shown, Listed::id) { one ->
@@ -97,7 +97,7 @@ fun Chats(brain: Brain, drawer: DrawerState, close: () -> Unit) {
             { naming = null },
             confirmButton = { Button({ naming = null; brain.rename(one.id, name.text, words) }, shapes = ButtonDefaults.shapes(), enabled = name.text.isNotBlank()) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton({ naming = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) } },
-            title = { Text(stringResource(R.string.rename_title)) }, text = { TextField(name, { if (it.text.length <= 80) name = it }, Modifier.focusRequester(field), singleLine = true) },
+            title = { Text(stringResource(R.string.rename_title)) }, text = { TextField(name, { if (it.text.length <= 80) name = it }, Modifier.focusRequester(field), singleLine = true, keyboardOptions = SENTENCES) },
         )
     }
     deleting?.let { one ->
@@ -107,7 +107,7 @@ fun Chats(brain: Brain, drawer: DrawerState, close: () -> Unit) {
                 Button({ deleting = null; brain.delete(one.id, words) }, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton({ deleting = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.keep)) } },
-            title = { Text(stringResource(R.string.delete_title)) }, text = { Text(stringResource(R.string.delete_text, one.name)) },
+            title = { Text(stringResource(R.string.delete_title)) }, text = { Text(stringResource(if (brain.onPhone) R.string.delete_text_phone else R.string.delete_text, one.name)) },
         )
     }
 }

@@ -48,13 +48,13 @@ if [ "${LANGUAGES:-}" = phone ]; then
 fi
 go; sees "wants a screen lock" "Set a Screen Lock First"
 adb shell locksettings set-pin 1234 >/dev/null; adb shell am force-stop $P; go
-sees "welcomes" "Get Started"; [ -n "${NEWS:-}" ] || sees "says what it belongs to" "The Android App for AIDirectio" 3; shot 1-welcome
+sleep 1; pin; sees "asks where the AI should run" "Where Should Your AI Run"; shot 1-choose
 if [ "${LANGUAGES:-}" = app ]; then
-  tap "Language: English"; sleep 2; words >/dev/null; shot 1b-list; tap "Français"; sees "the first page has the list too" "$(said fr get_started)" 8; shot 1c-french
-  tap "Langue: Français"; sleep 2; words >/dev/null; tap "$(said fr language_system)\""; sees "and the way back" "Get Started" 8
+  tap "Language: English"; sleep 2; words >/dev/null; shot 1b-list; tap "Français"; sees "the first page has the list too" "$(said fr choose_home)" 8; shot 1c-french
+  tap "Langue: Français"; sleep 2; words >/dev/null; tap "$(said fr language_system)\""; sees "and the way back" "Connect to AIDirectio" 8
   [ $bad = 0 ] || exit 1
 fi
-tap "Get Started"
+tap "Connect to AIDirectio"
 sees "asks to sign in" "Sign In to Tailscale"; shot 2-sign-in; tap "Open Tailscale"
 for _ in $(seq 40); do
   id=$(adb shell dumpsys activity activities | grep -oE 'http://hs:8080/[^ ]*hskey[^ ]*' | head -1 | sed 's|.*/||' | tr -d '\r'); [ -n "$id" ] && break; sleep 0.5
@@ -89,7 +89,7 @@ if [ -n "${NEWS:-}" ]; then
   check "the new version is installed" "$(has)" "$new"
   sleep 2; go; sleep 3; pin; sees "opens and still knows its home" "on Your Mind" 60; shot 34-after
   check "offers nothing more" "$(words | grep -c 'is ready')" 0
-  words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap 'Settings"'; sleep 2; down; sees "has the switch" "Check for Updates Automatically"; shot 35-switch
+  words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap 'Settings"'; sleep 2; words >/dev/null; tap 'System"'; sleep 2; sees "has the switch" "Check for Updates Automatically"; shot 35-switch
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
   exit $bad
 fi
@@ -97,15 +97,17 @@ if [ "${LANGUAGES:-}" = app ]; then
   chosen() { adb shell cmd locale get-app-locales $P --user 0 | grep -oE '\[.*\]'; }
   now=en
   pick() { tap "$(said $now language)\""; sleep 2; words >/dev/null; [ -z "${2:-}" ] || shot "$2"; tap "$(sed 's/[()]/\\&/g' <<<"$1")\""; sleep 3; }
-  words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap 'Settings"'; sleep 2; words >/dev/null
+  looks() { words >/dev/null; tap "$(said $now chats)\""; sleep 2; words >/dev/null; tap "$(said $now settings)\""; sleep 2; words >/dev/null; shot "50-$now-settings"; tap "$(said $now appearance)\""; sleep 2; words >/dev/null; }
+  looks
   while read -r tag name <&3; do
     [[ " ${ONLY:-$tag} " = *" $tag "* ]] || continue
     pick "$name" "51-list-$now"; now=$tag
     sees "changes to $name at once" "text=\"$(said $tag appearance)\"" 8; check "Android knows it" "$(chosen)" "[$tag]"; shot "52-$tag-settings"
-    down; shot "53-$tag-system"; words >/dev/null; for _ in 1 2 3; do adb shell input swipe 540 500 540 1700 200; done; sleep 1
+    adb shell input keyevent 4; sleep 1; words >/dev/null; tap "$(said $tag privacy)\""; sleep 2; shot "53-$tag-privacy"; adb shell input keyevent 4; sleep 1
+    words >/dev/null; tap "$(said $tag models)\""; sleep 2; shot "53-$tag-models"; adb shell input keyevent 4; sleep 1
     adb shell input keyevent 4; sleep 2; sees "the chat too" "$(said $tag write)" 5; shot "54-$tag-chat"
     words >/dev/null; tap "$(said $tag connection)"; sleep 4; shot "55-$tag-connection"; adb shell input keyevent 4; sleep 1
-    words >/dev/null; tap "$(said $tag chats)\""; sleep 2; words >/dev/null; tap "$(said $tag settings)\""; sleep 2; words >/dev/null
+    looks
   done 3<<'L'
 de Deutsch
 es-ES Español (España)
@@ -116,57 +118,58 @@ pt-PT Português (Portugal)
 zh-Hans 简体中文
 zh-Hant 繁體中文
 L
-  down; words >/dev/null; tap "$(said $now device_open)\""; sees "Device Info too" "$(said $now fit_some)" 15; shot 56-device; adb shell input keyevent 4; sleep 2; words >/dev/null
+  adb shell input keyevent 4; sleep 1; words >/dev/null; tap "$(said $now device)\""; sees "Device Info too" "$(said $now fit_some)" 15; shot 56-device; adb shell input keyevent 4; sleep 2; words >/dev/null
   adb shell am force-stop $P; go; sees "is kept after a restart" "$(said $now locked)\|$(said $now unlock)" 20; sleep 2; shot 57-locked; pin; sees "and in the chat" "$(said $now write)" 60
-  words >/dev/null; tap "$(said $now chats)\""; sleep 2; words >/dev/null; tap "$(said $now settings)\""; sleep 2; words >/dev/null
+  looks
   pick "$(said $now language_system)" 58-list; sees "goes back to the phone's language" 'text="Appearance"' 8; check "and Android forgets it" "$(chosen)" "[]"
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
   exit $bad
 fi
 if [ -n "${SETTINGS:-}" ]; then
-  menu() { words >/dev/null; tap 'Chats"'; sleep 2; words >/dev/null; tap Settings; sleep 2; words >/dev/null; }
+  page() { words >/dev/null; tap "$1\""; sleep 2; words >/dev/null; }
+  menu() { page Chats; page Settings; page "$1"; }
   kept() { adb shell cat $D/shared_prefs/$1.xml | grep -c "$2"; }
   hidden() { adb shell dumpsys window windows | grep -A25 "Window{.*$P/" | grep -m1 -o SECURE; }
   if [ "$SETTINGS" = look ]; then
-  menu; sees "has a page for settings" "Material You"; shot 40-settings
+  menu Appearance; sees "has a page for the look" "Material You"; shot 40-looks
   tap 'Dark"'; sleep 2; shot 41-dark; check "remembers the dark theme" "$(kept app '"theme">dark')" 1
   words >/dev/null; tap "Material You"; sleep 2; shot 42-dark-wallpaper; words >/dev/null; tap "Material You"; sleep 1
   words >/dev/null; tap 'Light"'; sleep 1; words >/dev/null; tap 'System"'; sleep 1
   check "goes back to the phone's own theme" "$(kept app '"theme"></string>\|"theme" />')" 1
-  down; words >/dev/null; tap 'This Phone"'; sees "looks at the phone" "This is an estimate" 15; shot 43-device
+  adb shell input keyevent 4; sleep 1; shot 40-settings; page "Device Info"; sees "looks at the phone" "This is an estimate" 15; shot 43-device
   sees "knows the memory" "Memory (RAM)\|Cores" 3; down; sleep 1; shot 44-device; words >/dev/null; tap "Copy Report"; sees "copies the report" 'Copied"' 5
   check "has no ID in it" "$(words | grep -ciE 'serial: |imei|android id')" 0
-  adb shell input keyevent 4; sleep 2; sees "goes back to the settings" "Material You"
+  adb shell input keyevent 4; sleep 2; sees "goes back to the settings" "Where Your AI Runs"
 
   adb shell am force-stop $P; go --ez hide true; sleep 3; pin; sees "opens with hidden pictures" "on Your Mind" 60
   check "can't be photographed" "$(hidden)" SECURE
-  menu; tap "Allow Screenshots"; sleep 3; adb shell input keyevent 4; sleep 2
+  menu "Privacy and Security"; tap "Allow Screenshots"; sleep 3; adb shell input keyevent 4; sleep 2
   check "stays hidden without the PIN" "$(hidden)$(kept app 'pictures" value="true')" SECURE0
   words >/dev/null; tap "Allow Screenshots"; pin; sleep 3; check "can be photographed after the PIN" "$(hidden)$(kept app 'pictures" value="true')" 1
   words >/dev/null; tap "Allow Screenshots"; sleep 2; check "is hidden again without a question" "$(hidden)" SECURE
 
-  adb shell am force-stop $P; go; sleep 3; pin; sees "opens" "on Your Mind" 60; menu
+  adb shell am force-stop $P; go; sleep 3; pin; sees "opens" "on Your Mind" 60; menu "Privacy and Security"
   tap "Ask Again After"; sees "offers when to ask" "15 Minutes"; shot 45-after; tap Instantly; sleep 1; check "asks more without a question" "$(kept app 'rest" value="0"')" 1
-  adb shell input keyevent 3; sleep 1; go; sees "asks at once after leaving" "Is It You\|Unlock AIDIter" 10; sleep 2; shot 45b-asks; pin; sleep 2; shot 45c-after; sees "goes on in the settings" "Material You" 40
+  adb shell input keyevent 3; sleep 1; go; sees "asks at once after leaving" "Is It You\|Unlock AIDIter" 10; sleep 2; shot 45b-asks; pin; sleep 2; shot 45c-after; sees "goes on in the settings" "Ask Again After" 40
   words >/dev/null; tap "Ask Again After"; sleep 1; words >/dev/null; tap "15 Minutes"; sleep 3
   check "asks less only after the PIN" "$(kept app 'rest" value="0"')" 1; pin; sleep 2; check "asks less" "$(kept app 'rest" value="900"')" 1
-  adb shell input keyevent 3; sleep 63; go; sleep 2; sees "doesn't ask after a minute any more" "Material You" 5
+  adb shell input keyevent 3; sleep 63; go; sleep 2; sees "doesn't ask after a minute any more" "Ask Again After" 5
 
-  down; sees "shows its version" "Version" 5; words >/dev/null; tap 'Check for Updates"'; sees "looks for updates" "newest version\|couldn.*t be reached\|is ready" 45; shot 49-system
+  adb shell input keyevent 4; sleep 1; page System; sees "shows its version" "Version" 5; words >/dev/null; tap 'Check for Updates"'; sees "looks for updates" "newest version\|couldn.*t be reached\|is ready" 45; shot 49-system
   sees "links to the project" "Project on GitHub" 3; words >/dev/null; tap "Guide on GitHub"; sleep 4
   check "opens the guide in the browser" "$(adb shell dumpsys activity activities | grep -qE 'dat=https://github.com' && echo yes)" yes
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
     exit $bad
   fi
   device() { owner GET /devices | grep -oE '"id":"[0-9a-f]+"'; }; before=$(device)
-  menu; tap "Require Verification"; sees "warns first" "Stop Asking Who You Are"; shot 46-warning; tap 'Stop Asking"'; pin
-  sleep 6; sees "says that it no longer asks" "Material You" 5; check "has other keys" "$(kept home 'open2" value="true"')" 1; shot 47-open
+  menu "Privacy and Security"; tap "Require Verification"; sees "warns first" "Stop Asking Who You Are"; shot 46-warning; tap 'Stop Asking"'; pin
+  sleep 6; sees "says that it no longer asks" "Require Verification" 5; check "has other keys" "$(kept home 'open2" value="true"')" 1; shot 47-open
   check "is still the same device" "$(device)" "$before"
   adb shell am force-stop $P; go; sees "opens without asking" "on Your Mind" 60; write hello; sees "and gets an answer" "Done." 60
-  menu; tap "Require Verification"; sleep 6; check "has locked keys again" "$(kept home 'open2\?" value="true"')" 0
+  menu "Privacy and Security"; tap "Require Verification"; pin; sleep 6; check "has locked keys again" "$(kept home 'open2\?" value="true"')" 0
   adb shell am force-stop $P; go; sees "asks again" "Is It You\|Unlock AIDIter" 20; sleep 2; pin; sees "and opens" "on Your Mind" 60; write hello; sees "with an answer" "Done." 60
 
-  adb shell am force-stop $P; go --ez lose true; sleep 3; pin; sees "opens again" "on Your Mind" 60; menu
+  adb shell am force-stop $P; go --ez lose true; sleep 3; pin; sees "opens again" "on Your Mind" 60; menu "Privacy and Security"
   tap "Require Verification"; sleep 2; words >/dev/null; tap 'Stop Asking"'; pin; sees "says when home doesn't answer" "may have arrived" 20; shot 48-lost
   adb shell am force-stop $P; go; sleep 3; pin; sees "finds out which keys are good" "on Your Mind" 60; write hello; sees "and still gets an answer" "Done." 60
   adb shell am force-stop $P; go; sees "and no longer asks then" "on Your Mind" 60
@@ -191,8 +194,8 @@ if [ "${CHATS:-no}" = yes ]; then
   words >/dev/null; tap "New Chat"; sleep 2; write lemons; sees "starts a second one" "I heard 1 messages" 30
   write long; sleep 3; words >/dev/null; tap Stop; sleep 2
   words >/dev/null; tap 'Chats"'; sees "lists the chats" 'text="tulips'; shot 21-chats
-  tap "Settings"; sees "opens the settings" "Material You"; tap "Material You"; sleep 2; shot 21b-wallpaper; check "remembers the colors of the wallpaper" "$(adb shell cat $D/shared_prefs/app.xml | grep -c 'wallpaper" value="true')" 1
-  words >/dev/null; tap "Material You"; sleep 1; words >/dev/null; tap Back; sleep 2; words >/dev/null; tap 'Chats"'; sleep 1; words >/dev/null
+  tap "Settings"; sleep 2; words >/dev/null; tap 'Appearance"'; sees "opens the settings" "Material You"; tap "Material You"; sleep 2; shot 21b-wallpaper; check "remembers the colors of the wallpaper" "$(adb shell cat $D/shared_prefs/app.xml | grep -c 'wallpaper" value="true')" 1
+  words >/dev/null; tap "Material You"; sleep 1; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2; words >/dev/null; tap 'Chats"'; sleep 1; words >/dev/null
   tap "Search chats"; sleep 1; adb shell input text roses; sees "searches at home" "roses" ; sleep 1
   check "finds only the right one" "$(words | grep -c 'More for lemons')" 0; shot 22-search
   tap "More for tulips"; sleep 1; words >/dev/null; tap Rename; sleep 2; adb shell input text garden; sleep 1; words >/dev/null; shot 23-rename; tap 'Save"'
@@ -210,10 +213,20 @@ if [ "${CHATS:-no}" = yes ]; then
   # The first one closes the keyboard, if it is there.
   for _ in 1 2; do adb shell input keyevent 4; sleep 2; words | grep -q "More for" || break; done
   check "going back closes the list, not the app" "$(words | grep -c 'Write a message')" 1
-  curl -s --unix-socket /run/aidirectio/gateway.sock -X PUT -H 'content-type: application/json' -d false "http://localhost/devices/$device/chats"
+  set_right() { curl -s --unix-socket /run/aidirectio/gateway.sock -X PUT -H 'content-type: application/json' -d "$2" "http://localhost/devices/$device/$1"; }
+  words >/dev/null; tap "New Chat"; sleep 2; words >/dev/null; tap Incognito; sees "offers Incognito" "Just Between Us"; n=$(ls $K | wc -l)
+  write whisper; sees "answers incognito" "I heard 1 messages" 30; write hush; sees "and remembers it meanwhile" "I heard 3 messages" 30; shot 28-incognito
+  check "saves nothing of it at home" "$(ls $K | wc -l)" "$n"
+  set_right incognito false; write third; sees "is refused once home says no" "Open AIDirectio on Your Computer First" 30
+  words >/dev/null; tap "New Chat"; back; sees "says that Incognito isn't allowed" "allow Incognito for this phone" 20; shot 29-not-allowed
+  check "and doesn't offer it" "$(words | grep -c 'text="Incognito"')" 0
+  touch /run/aidirectio/nobody; sleep 1; write loophole; sees "chats only if home can save it" "Open AIDirectio on Your Computer First" 30
+  rm /run/aidirectio/nobody; sleep 2; words >/dev/null; tap Send; sees "and goes on once it can" "I heard 1 messages" 30; sleep 1; check "which is saved" "$(ls $K | wc -l)" "$((n + 1))"
+  set_right incognito true
+  set_right chats false
   back; sees "shows no saved chat once that is switched off" "on Your Mind"
   check "no longer lists them" "$(words | grep -c lemons)" 0
-  check "leaves no chat on the phone" "$(adb shell "grep -rlE 'heard|tulips|roses|garden|lemons' $D" | wc -l)" 0
+  check "leaves no chat on the phone" "$(adb shell "grep -rlE 'heard|tulips|roses|garden|lemons|whisper|loophole' $D" | wc -l)" 0
   check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
   exit $bad
 fi
@@ -243,9 +256,9 @@ else
   words >/dev/null; tap Connection; sleep 3; words >/dev/null; shot 13-dark; tap "Remove This Phone"; sleep 2; words >/dev/null; shot 14-sure
   # The button in the question lies above the one behind it, and comes last.
   b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E 'text="Remove This Phone"' | tail -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' '); set -- $b; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
-  sees "forgets everything when asked" "Get Started" 30; sleep 5
+  sees "forgets everything when asked" "Where Should Your AI Run" 30; sleep 5
   check "has no way home any more" "$(adb shell "cat $D/shared_prefs/home.xml" | grep -c 'host')" 0
-  tap "Get Started"; sees "left the private network" "Sign In to Tailscale" 40
+  tap "Connect to AIDirectio"; sees "left the private network" "Sign In to Tailscale" 40
 fi
 check "never crashed" "$(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal')" 0
 exit $bad

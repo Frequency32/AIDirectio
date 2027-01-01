@@ -62,11 +62,10 @@ fun lookAt(context: Context): Device {
     )
 }
 
-/** Android and other apps need most of the memory, so about a third is for a model, and what it keeps in mind comes on top. */
+/** See `biggest` in Library.kt. */
 internal fun fit(memory: Long, storage: Long, fast: Boolean): Fit {
-    val total = memory / GIB
     // The file of a model, with numbers of four bits. In steps of half a GB, because it's only an estimate.
-    val biggest = if (total < 3) 0f else ((total * 0.35f * 2).toInt() / 2f).coerceIn(1f, 8f)
+    val biggest = (biggest(memory) / 1e9 * 2).toInt() / 2f
     val parameters = when {
         biggest < 2 -> "1"
         biggest < 3 -> "3"

@@ -19,6 +19,7 @@ const WORDS = {
   "chat-gone": [w("This Chat Is Gone"), w("It was deleted on your computer. Start a new chat.")],
   "chat-unreadable": [w("This Chat Can't Be Opened"), w("Its file on your computer is damaged or was changed.")],
   "chat-disk": [w("Your Computer Couldn't Save That"), w("Its drive may be full.")],
+  "must-save": [w("Open AIDirectio on Your Computer First"), w("Your computer has to save every chat of this device, and can't right now. Once it's open there, start a new chat.")],
   "no-model": [w("No Model Yet"), w("Add a model on your computer first.")],
   away: [w("Your Home Computer Isn't Answering"), w("Check that Tailscale is connected on this device, that your computer is switched on, and that AIDirectio is running there.")],
   old: [w("This Browser Is Too Old"), w("Update it, then open this page again.")],
@@ -109,10 +110,16 @@ async function chat(device, before) {
   let current = "";
   /** This chat began or went on without being saved. */
   let loose = false;
+  /** This chat isn't saved because the user wants it that way. */
+  let secret = false;
+  /** Whether the computer allows that. */
+  let mayHide = false;
   let stop = null;
   let answering = Promise.resolve();
   let chats = [];
   let looking = 0;
+  /** The list of chats was there once. */
+  let known = false;
   /** Why chats can't be saved now, or nothing. */
   let reason = "";
 
@@ -125,6 +132,7 @@ async function chat(device, before) {
     choice.ariaLabel = `${t("Model")}: ${models[next].title}`;
   }
   use(model);
+  const veil = make("p", { className: "veil", hidden: true }, sign("secret"), t("Incognito. This chat isn't saved."));
   const notice = make("p", { className: "notice", role: "status", hidden: true });
   const talk = make("div", { className: "talk", tabIndex: 0, ariaLabel: t("Chat") });
   const live = make("div", { className: "live", role: "status" });
@@ -140,7 +148,7 @@ async function chat(device, before) {
   getApp.prepend(sign("install"));
   const about = button(t("This Device"), () => aboutDevice(device), { className: "quiet" });
   about.prepend(sign("device"));
-  const speak = button(t("Language"), () => pickLanguage(() => void chat(device, { models, said, current, loose, reason, draft: box.value, model, think: think.checked }), () => (stop ? t("An answer is being written. Choose again once it's finished.") : "")), { className: "quiet" });
+  const speak = button(t("Language"), () => pickLanguage(() => void chat(device, { models, said, current, loose, secret, mayHide, reason, draft: box.value, model, think: think.checked }), () => (stop ? t("An answer is being written. Choose again once it's finished.") : "")), { className: "quiet" });
   speak.prepend(sign("language"));
   const drawer = make("dialog", { className: "drawer", ariaLabel: t("Chats") });
   const side = make("nav", { className: "side", ariaLabel: t("Chats") },
@@ -149,7 +157,7 @@ async function chat(device, before) {
   side.querySelector(".new").prepend(sign("add"));
   const place = make("aside");
   const room = make("section", { className: "room" },
-    make("header", { className: "bar" }, round("menu", t("Chats"), () => { drawer.showModal(); void look(); }), choice, round("add", t("New Chat"), () => void fresh())), notice, talk, form);
+    make("header", { className: "bar" }, round("menu", t("Chats"), () => { drawer.showModal(); void look(); }), choice, round("add", t("New Chat"), () => void fresh())), veil, notice, talk, form);
   drawer.onclick = (event) => { if (event.target === drawer) drawer.close(); };
   const settle = () => {
     const where = wide.matches ? place : drawer;
@@ -181,8 +189,12 @@ async function chat(device, before) {
     live.replaceChildren(...(wait ? [awake] : text ? [make("p", {}, text)] : []), ...(again ? [button(t("Ask Again"), () => question(true))] : []));
   }
   function draw() {
-    const empty = make("div", { className: "empty arrive" }, house(144), make("h1", {}, t("What's on Your Mind?")),
-      make("p", { className: "soft" }, notice.hidden ? t("This chat goes only to your computer at home and is saved there, encrypted. Nothing of it stays on this device.") : t("This chat goes only to your computer at home, and it's gone when you close this page.")));
+    const hide = button(t("Incognito"), () => { secret = loose = !secret; draw(); talk.querySelector(".hide")?.focus(); }, { className: "button hide", ariaPressed: String(secret) });
+    hide.prepend(sign("secret"));
+    const empty = make("div", { className: "empty arrive" }, secret ? make("span", { className: "hat" }, sign("secret")) : house(144), make("h1", {}, secret ? t("Just Between Us") : t("What's on Your Mind?")),
+      make("p", { className: "soft" }, notice.hidden && !secret ? t("This chat goes only to your computer at home and is saved there, encrypted. Nothing of it stays on this device.") : t("This chat goes only to your computer at home, and it's gone when you close this page.")),
+      (secret || (mayHide && notice.hidden)) && hide, !secret && !mayHide && notice.hidden && known && make("p", { className: "soft small" }, t("Your computer doesn't allow Incognito for this device.")));
+    veil.hidden = !secret || !said.length;
     talk.replaceChildren(...(said.length ? said.map((one) => (one.mine ? mineOf : answerOf)(one.text)) : [empty]), live);
     if (said.length) down();
     else talk.scrollTop = 0;
@@ -195,7 +207,7 @@ async function chat(device, before) {
   }
   function clear() {
     said = [];
-    loose = false;
+    secret = loose = false;
     open("");
     tell();
     draw();
@@ -259,7 +271,12 @@ async function chat(device, before) {
     const text = search.value.trim();
     const answer = await wish(text ? "search" : "list", text ? { words: text } : {});
     if (!answer || mine !== looking) return;
-    if (!text) chats = answer.chats;
+    if (!text) {
+      chats = answer.chats;
+      // Before 0.5, the computer didn't say so, and allowed it.
+      const may = answer.incognito !== false;
+      if (may !== mayHide || !known) { [mayHide, known] = [may, true]; if (!said.length) draw(); }
+    }
     drawList(answer.chats);
   }
   let soon;
@@ -275,7 +292,7 @@ async function chat(device, before) {
     if (!answer) return;
     stop?.abort();
     await answering;
-    loose = false;
+    secret = loose = false;
     open(id);
     fill(answer);
     const last = models.findIndex((one) => one.source === answer.model?.source && one.name === answer.model?.name);
@@ -323,7 +340,7 @@ async function chat(device, before) {
     const mine = (stop = new AbortController());
     const again = text === undefined;
     if (!again) {
-      if (!said.length) talk.replaceChildren(live);
+      if (!said.length) { talk.replaceChildren(live); veil.hidden = !secret; }
       said.push({ mine: true, text });
       live.before(mineOf(text));
       box.value = "";
@@ -373,6 +390,8 @@ async function chat(device, before) {
       if (!kept && !again) {
         said.pop();
         if (!box.value) box.value = text;
+        // The next try may be saved again.
+        if (trouble === "must-save" && !said.length && !secret) loose = false;
         draw();
       }
     }
@@ -408,7 +427,7 @@ async function chat(device, before) {
   back = refresh;
   busy(false);
   if (before) {
-    ({ said, loose } = before);
+    ({ said, loose, secret, mayHide } = before);
     [box.value, think.checked] = [before.draft, before.think];
     open(before.current);
     if (before.reason) notSaving(before.reason);

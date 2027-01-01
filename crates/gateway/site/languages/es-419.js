@@ -47,5 +47,8 @@ export default {
   "An app on the Home Screen opens faster, and Safari can't forget this device after a quiet week. It has to be added on its own, so install it before you add this device.": "Una aplicación en la pantalla de inicio se abre más rápido, y Safari no puede olvidar este dispositivo tras una semana sin usarlo. Hay que agregarla por separado, así que instálala antes de agregar este dispositivo.",
   "An app in the Dock opens faster, and Safari can't forget this device after a quiet week. It has to be added on its own, so install it before you add this device.": "Una aplicación en el Dock se abre más rápido, y Safari no puede olvidar este dispositivo tras una semana sin usarlo. Hay que agregarla por separado, así que instálala antes de agregar este dispositivo.",
   "Then open AIDirectio from the Home Screen, choose Scan the Code, and scan it again there.": "Después abre AIDirectio desde la pantalla de inicio, elige “Escanea el código” y vuelve a escanearlo ahí.",
-  "Then open AIDirectio from the Dock, choose Scan the Code, and scan it again there.": "Después abre AIDirectio desde el Dock, elige “Escanea el código” y vuelve a escanearlo ahí."
+  "Then open AIDirectio from the Dock, choose Scan the Code, and scan it again there.": "Después abre AIDirectio desde el Dock, elige “Escanea el código” y vuelve a escanearlo ahí.",
+  "Open AIDirectio on Your Computer First": "Abre primero AIDirectio en tu computadora",
+  "Your computer has to save every chat of this device, and can't right now. Once it's open there, start a new chat.": "Tu computadora tiene que guardar todos los chats de este dispositivo y en este momento no puede. Cuando esté abierto ahí, empieza un chat nuevo.",
+  "Your computer doesn't allow Incognito for this device.": "Tu computadora no permite Incógnito en este dispositivo.",
 };

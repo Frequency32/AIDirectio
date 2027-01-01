@@ -13,7 +13,7 @@
 ## How it fits together
 - **Home app** (Tauri: Rust with a web-style interface): setup wizard, chat, models and dashboard.
 - **Gateway** (small background service): the only door to the AI. Ollama, llama.cpp and KoboldCpp listen only on the computer itself, because [Ollama's local API has no login and many exposed servers have been abused](https://labs.cloudsecurityalliance.org/research/csa-research-note-exposed-ollama-third-party-occupation-2026/).
-- **Android app (AIDIter):** scan a QR code at home once, then chat from anywhere. The website looks the same and does the same, and can be installed as an app on iPhones, iPads and computers.
+- **Android app (AIDIter):** runs small models on the phone itself, or uses the AI at home: scan a QR code at home once, then chat from anywhere. The website looks the same and does the same, and can be installed as an app on iPhones, iPads and computers.
 - **Accounts inside:** every chat and device belongs to a person from day one, so adding family later needs no rebuild.
 
 ## Linux support

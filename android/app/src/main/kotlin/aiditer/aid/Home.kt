@@ -45,7 +45,7 @@ class Listed(val id: String, val name: String, val place: String)
 class Message(val mine: Boolean, val text: String)
 
 /** The computer at home. The other side of all this is crates/gateway/src/phones.rs. */
-class Home(context: Context) {
+class Home(context: Context) : Side {
     private val kept = context.getSharedPreferences("home", Context.MODE_PRIVATE)
     private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
@@ -124,19 +124,19 @@ class Home(context: Context) {
         }
     }
 
-    suspend fun models(): List<Model> = withContext(Dispatchers.IO) {
+    override suspend fun models(): List<Model> = withContext(Dispatchers.IO) {
         val all = JSONArray(signedIn { send(host, "/api/models", null) })
         List(all.length()) { all.getJSONObject(it).run { Model(getString("source"), getString("name"), getString("title")) } }
     }
 
     /** Does something with the chats that are saved at home. This phone keeps nothing of them. */
-    suspend fun chats(wish: String, about: JSONObject = JSONObject()): JSONObject = withContext(Dispatchers.IO) {
+    override suspend fun chats(wish: String, about: JSONObject): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().put(wish, about)
         JSONObject(signedIn { send(host, "/api/chats", body) })
     }
 
     /** Asks a question in a chat that is saved at home, in a new one without an `id`. Without `text`, the last one again. */
-    suspend fun askSaved(model: Model, think: Boolean, id: String, text: String?, heard: (JSONObject) -> Unit) {
+    override suspend fun askSaved(model: Model, think: Boolean, id: String, text: String?, heard: (JSONObject) -> Unit) {
         val body = JSONObject().put("source", model.source).put("name", model.name).put("think", think)
         if (id.isNotEmpty()) body.put("id", id)
         if (text != null) body.put("text", text)
@@ -144,7 +144,7 @@ class Home(context: Context) {
     }
 
     /** Asks a question that is saved nowhere. */
-    suspend fun ask(model: Model, think: Boolean, said: List<Message>, heard: (JSONObject) -> Unit) {
+    override suspend fun ask(model: Model, think: Boolean, said: List<Message>, heard: (JSONObject) -> Unit) {
         val messages = JSONArray(said.map { JSONObject().put("role", if (it.mine) "user" else "assistant").put("content", it.text) })
         val body = JSONObject().put("source", model.source).put("name", model.name).put("think", think).put("messages", messages)
         listen("/api/chat", body, heard)

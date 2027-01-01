@@ -39,6 +39,9 @@ Android colours the layer `icon_mono` after the wallpaper, if the home screen ha
 - Desktop: cards with large round corners, buttons like pills, switches instead of boxes to tick. A new screen comes up part by part (`.arrive`), once, in under a second.
 - Choosing one from a list on the desktop: `Select.svelte`, never the system's `<select>`, whose list has foreign colours and letters. The one under the pointer is on a brass wash, the chosen one has a brass tick. A long list stands in two columns. The website has the same look in a sheet (`pick` in `parts.js`), which also suits a thumb.
 - Android: Material 3 Expressive. Its shapes, springy motion, loading sign and wavy progress are used as they are; what to do is at the bottom, near the thumb.
+- **Incognito** has one sign, a hat with glasses, in all three apps. On the phone and the website a strip above the chat, in the colours turned around, says it all the time; on the desktop the title does. It is never green: it says that nothing is saved, not that something is safer.
+- **Where the AI runs** always stands under the model's name in AIDIter: On This Phone, or At Home, with AIDirectio.
+- Settings in AIDIter are a list of pages, one for each subject, each with a sign and a line that says what is set.
 - Nothing moves without end, except while something is awaited. "Less motion" in the system switches all movement off.
 - No blur behind glass: it is slow in the Linux window without a strong graphics card.
 

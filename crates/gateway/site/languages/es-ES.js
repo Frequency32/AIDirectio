@@ -124,5 +124,11 @@ export default {
   "Windows PC": "PC con Windows",
   "Linux PC": "PC con Linux",
   "Device": "Dispositivo",
-  "{kind} (App)": "{kind} (aplicación)"
+  "{kind} (App)": "{kind} (aplicación)",
+  "Open AIDirectio on Your Computer First": "Abre primero AIDirectio en tu ordenador",
+  "Your computer has to save every chat of this device, and can't right now. Once it's open there, start a new chat.": "Tu ordenador tiene que guardar todos los chats de este dispositivo y ahora mismo no puede. Cuando esté abierto allí, empieza un chat nuevo.",
+  "Incognito. This chat isn't saved.": "Incógnito. Este chat no se guarda.",
+  "Incognito": "Incógnito",
+  "Just Between Us": "Solo entre nosotros",
+  "Your computer doesn't allow Incognito for this device.": "Tu ordenador no permite Incógnito en este dispositivo.",
 };

@@ -68,6 +68,8 @@ const COOKIE: &str = "__Host-aidirectio";
 const NOT_PAIRED: Refusal = Refusal(StatusCode::UNAUTHORIZED, "not-paired");
 const SIGN_IN: Refusal = Refusal(StatusCode::UNAUTHORIZED, "sign-in");
 const CODE_OVER: Refusal = Refusal(StatusCode::FORBIDDEN, "code-over");
+/// Every chat of this device has to be saved.
+const MUST_SAVE: Refusal = Refusal(StatusCode::FORBIDDEN, "must-save");
 const DISK: Refusal = Refusal(StatusCode::INTERNAL_SERVER_ERROR, "disk");
 
 /// A device as it is kept on the disk.
@@ -83,6 +85,25 @@ struct Device {
     /// May see, change and delete the saved chats.
     #[serde(default)]
     chats: bool,
+    /// May also chat without anything being saved. Means nothing without `chats`: then nothing is ever saved.
+    #[serde(default = "yes")]
+    incognito: bool,
+}
+
+/// What devices from earlier versions may do.
+fn yes() -> bool {
+    true
+}
+
+impl Device {
+    /// Whether it gets answers in chats that are saved, or in those that aren't.
+    fn may_ask(&self, saved: bool) -> bool {
+        if saved {
+            self.chats
+        } else {
+            !self.chats || self.incognito
+        }
+    }
 }
 
 /// What devices are answered with. They can't choose it themselves.
@@ -198,8 +219,22 @@ impl Phones {
             .ok_or(Refusal(StatusCode::FORBIDDEN, "chats-not-allowed"))
     }
 
-    fn knows(&self, id: &str) -> bool {
-        self.inside().kept.devices.iter().any(|one| one.id == id)
+    /// What a device hears whose unsaved question isn't answered any more.
+    fn why_not(&self, id: &str) -> Refusal {
+        match self.inside().kept.devices.iter().find(|one| one.id == id) {
+            // A device forgets its keys when it hears this.
+            None => NOT_PAIRED,
+            Some(one) if !one.may_ask(false) => MUST_SAVE,
+            Some(_) => chat::CHAT_BUSY,
+        }
+    }
+
+    fn may_be_incognito(&self, id: &str) -> bool {
+        self.inside()
+            .kept
+            .devices
+            .iter()
+            .any(|one| one.id == id && one.incognito)
     }
 
     /// Ends the answer that this device is still getting, so that it can never take the place of somebody else. A phone
@@ -227,11 +262,7 @@ impl Phones {
     fn goes_on(&self, id: &str, number: u64, saved: bool) -> bool {
         let inside = self.inside();
         inside.questions.get(id) == Some(&number)
-            && inside
-                .kept
-                .devices
-                .iter()
-                .any(|one| one.id == id && (one.chats || !saved))
+            && inside.kept.devices.iter().any(|one| one.id == id && one.may_ask(saved))
     }
 }
 
@@ -329,6 +360,7 @@ impl Asking {
             added: now(),
             seen: now(),
             chats: false,
+            incognito: true,
         }
     }
 }
@@ -344,6 +376,8 @@ pub struct Known {
     pub seen: u64,
     #[serde(default)]
     pub chats: bool,
+    #[serde(default = "yes")]
+    pub incognito: bool,
 }
 
 /// How far pairing is.
@@ -362,6 +396,7 @@ pub(crate) fn for_owner() -> Router<Arc<Gateway>> {
         .route("/devices/{id}", delete(remove))
         .route("/devices/way", put(set_way))
         .route("/devices/{id}/chats", put(share_chats))
+        .route("/devices/{id}/incognito", put(allow_incognito))
         .route("/pairing", get(stage).post(begin).delete(cancel))
         .route("/pairing/{number}", put(allow))
         .layer(DefaultBodyLimit::max(64 * 1024))
@@ -375,6 +410,7 @@ async fn devices(State(gateway): Shared) -> Json<Vec<Known>> {
         added: one.added,
         seen: one.seen,
         chats: one.chats,
+        incognito: one.incognito,
     });
     Json(known.collect())
 }
@@ -389,15 +425,25 @@ async fn share_chats(
     Path(id): Path<String>,
     Json(yes): Json<bool>,
 ) -> Result<StatusCode, Refusal> {
-    let phones = &gateway.phones;
+    set_right(&gateway.phones, &id, |one| one.chats = yes)
+}
+
+async fn allow_incognito(
+    State(gateway): Shared,
+    Path(id): Path<String>,
+    Json(yes): Json<bool>,
+) -> Result<StatusCode, Refusal> {
+    set_right(&gateway.phones, &id, |one| one.incognito = yes)
+}
+
+/// Changes what a device may do. Answers that it may no longer get end at once.
+fn set_right(phones: &Phones, id: &str, set: impl Fn(&mut Device)) -> Result<StatusCode, Refusal> {
     let mut inside = phones.inside();
     if !inside.kept.devices.iter().any(|one| one.id == id) {
         return Err(Refusal(StatusCode::NOT_FOUND, "not-paired"));
     }
     phones.change(&mut inside, |kept| {
-        for one in kept.devices.iter_mut().filter(|one| one.id == id) {
-            one.chats = yes;
-        }
+        kept.devices.iter_mut().filter(|one| one.id == id).for_each(&set);
     })?;
     drop(inside);
     phones.changed.send_replace(());
@@ -815,8 +861,8 @@ fn question(gateway: &Gateway, asked: Asked) -> Question {
     }
 }
 
-/// Ends when the owner removes the device, when it asks something new, and in a saved chat also when the owner no longer
-/// lets it see those.
+/// Ends when the owner removes the device, when it asks something new, and when the owner no longer allows chats of this
+/// kind, saved or not.
 async fn over(gateway: Arc<Gateway>, device: String, number: u64, saved: bool) {
     let mut changed = gateway.phones.changed.subscribe();
     while gateway.phones.goes_on(&device, number, saved) {
@@ -843,7 +889,13 @@ async fn chats(
     Json(wish): Json<Wish>,
 ) -> Result<Json<Value>, Refusal> {
     gateway.phones.sees_chats(&device)?;
-    Ok(Json(gateway.desk.ask(json!(wish)).await?))
+    let listing = matches!(wish, Wish::List {});
+    let mut answer = gateway.desk.ask(json!(wish)).await?;
+    if listing && let Some(answer) = answer.as_object_mut() {
+        // So that the device doesn't offer what it can't have.
+        answer.insert("incognito".into(), gateway.phones.may_be_incognito(&device).into());
+    }
+    Ok(Json(answer))
 }
 
 /// A question in a saved chat, or in a new one if there is no `id`. Without `text` the last one is asked again.
@@ -941,8 +993,7 @@ async fn ask(
     let question = question(&gateway, asked);
     // Loading a model takes a while, and the owner may remove the device meanwhile.
     let answer = tokio::select! {
-        // A device forgets its keys when it hears that it isn't paired.
-        _ = &mut over => return Err(if gateway.phones.knows(&device) { chat::CHAT_BUSY } else { NOT_PAIRED }),
+        _ = &mut over => return Err(gateway.phones.why_not(&device)),
         answer = chat::answer(Arc::clone(&gateway), question) => answer?,
     };
     let (parts, body) = answer.into_parts();

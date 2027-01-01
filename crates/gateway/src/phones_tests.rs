@@ -284,6 +284,7 @@ async fn devices_reach_nothing_of_the_owner_and_other_websites_reach_nothing() {
         ("GET", "/desk"),
         ("PUT", "/desk/1"),
         ("PUT", &format!("/devices/{id}/chats")),
+        ("PUT", &format!("/devices/{id}/incognito")),
         ("DELETE", "/api/models"),
     ] {
         let status = call(&home.devices, method, path, &cookie, json!({})).await.0;
@@ -546,6 +547,28 @@ async fn a_device_sees_the_saved_chats_only_if_the_owner_allows_it() {
     assert!(rest.unwrap() < 1000);
     call(&home.owner, "PUT", &switch, "", json!(true)).await;
 
+    // Unsaved chats are fine until the owner says no. Then none is answered, and one that is being answered ends.
+    let unsaved = |words: &str| json!({ "source": "file", "name": "mine", "think": false, "messages": [{ "role": "user", "content": words }] });
+    assert_eq!(wish(list.clone()).await.1["incognito"], true);
+    let secret = format!("/devices/{id}/incognito");
+    let mut lines = asking(&home, "/api/chat", &cookie, unsaved("slow")).await;
+    lines.next().await.unwrap().unwrap();
+    assert_eq!(call(&home.owner, "PUT", &secret, "", json!(false)).await.0, 204);
+    let rest = tokio::time::timeout(Duration::from_secs(5), lines.count()).await;
+    assert!(rest.unwrap() < 1000);
+    assert_eq!(wish(list.clone()).await.1["incognito"], false);
+    assert_eq!(
+        ask("/api/chat", unsaved("hi")).await,
+        (403, json!({ "problem": "must-save" }))
+    );
+    // Without saved chats, nothing is saved anyway.
+    call(&home.owner, "PUT", &switch, "", json!(false)).await;
+    assert_eq!(ask("/api/chat", unsaved("hi")).await.0, 200);
+    call(&home.owner, "PUT", &switch, "", json!(true)).await;
+    assert_eq!(ask("/api/chat", unsaved("hi")).await.0, 403);
+    call(&home.owner, "PUT", &secret, "", json!(true)).await;
+    assert_eq!(ask("/api/chat", unsaved("hi")).await.0, 200);
+
     wish(json!({ "delete": { "id": chat.id } })).await;
     assert!(store.list().unwrap().0.is_empty());
     assert_eq!(
@@ -561,7 +584,8 @@ async fn a_device_sees_the_saved_chats_only_if_the_owner_allows_it() {
 #[test]
 fn devices_from_an_earlier_version_dont_see_the_saved_chats() {
     let old = json!({ "id": "a", "name": "Phone", "key": "", "second": "", "added": 1, "seen": 1 });
-    assert!(!serde_json::from_value::<Device>(old).unwrap().chats);
+    let old = serde_json::from_value::<Device>(old).unwrap();
+    assert!(!old.chats && old.incognito);
 }
 
 #[tokio::test]

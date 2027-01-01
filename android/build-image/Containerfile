@@ -17,3 +17,5 @@ RUN curl -sSfLo /tools.zip https://dl.google.com/android/repository/commandlinet
 COPY parts.sh parts.sha256 /opt/
 RUN yes | sdkmanager --licenses >/dev/null && sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;30.0.16248370" >/dev/null \
  && bash /opt/parts.sh | diff /opt/parts.sha256 -
+# For the engine that runs models on the phone, which is written in C++.
+RUN dnf -q -y install cmake ninja-build && dnf -q clean all

@@ -13,7 +13,7 @@ use std::{
 };
 
 use aidirectio_chats::{
-    self as kept, Chat, Model, Problem, Role, Store,
+    self as kept, Chat, Message as Said, Model, Problem, Role, Store,
     desk::{self, LONGEST_MESSAGE, LONGEST_TALK},
     latest,
 };
@@ -231,23 +231,19 @@ pub struct Answered {
     shortened: bool,
 }
 
-/// Lets a model answer the last message, and saves the answer. What it thinks is shown but not kept. If the user stops
-/// it or it breaks off, what is there already is kept.
-#[tauri::command(async)]
-pub fn answer(
-    app: AppHandle,
-    talk: State<Talk>,
-    id: &str,
-    source: String,
-    model: String,
-    think: bool,
-    pieces: Channel<Piece>,
-) -> Result<Answered, String> {
-    let _answering = Answering::start(&talk)?;
-    let store = talk.store(&app)?;
-    let mut chat = store.load(id).map_err(word)?;
-    let seen = latest(&chat.messages, LONGEST_TALK);
-    let left_out = seen.len() < chat.messages.len();
+/// What a model wrote, and how it ended.
+struct Written {
+    text: String,
+    cut_off: bool,
+    shortened: bool,
+    /// Why it broke off, unless the user stopped it.
+    problem: Option<String>,
+}
+
+/// Lets a model answer the last of these messages. What it thinks is shown but not kept.
+fn write(app: &AppHandle, talk: &Talk, said: &[Said], model: &Model, think: bool, pieces: &Channel<Piece>) -> Written {
+    let seen = latest(said, LONGEST_TALK);
+    let left_out = seen.len() < said.len();
     let messages = seen.iter().map(|one| gateway::Message {
         role: match one.role {
             Role::User => gateway::Role::User,
@@ -255,16 +251,14 @@ pub fn answer(
         },
         content: one.text.clone(),
     });
-    let messages = messages.collect();
-    let title = title(&source, &model);
-    let engine = crate::engines::chosen(&app);
+    let engine = crate::engines::chosen(app);
     let question = Question {
         engine,
-        options: crate::options::chosen(&app, engine),
-        source: source.clone(),
-        name: model.clone(),
+        options: crate::options::chosen(app, engine),
+        source: model.source.clone(),
+        name: model.name.clone(),
         think,
-        messages,
+        messages: messages.collect(),
     };
     let mut text = String::new();
     let result = client::chat(
@@ -284,9 +278,7 @@ pub fn answer(
             let _ = pieces.send(piece);
         },
     );
-    if !text.trim().is_empty() {
-        chat = store.keep(id, text, Model { source, name: model }).map_err(word)?;
-    }
+    let (mut cut, mut short, mut problem) = (false, left_out, None);
     match result {
         Ok(Piece::Done {
             cut_off,
@@ -296,23 +288,85 @@ pub fn answer(
         }) => {
             if tokens > 0 && millis > 0 {
                 *talk.speed.lock().expect("no panics") = Some(Speed {
-                    title,
+                    title: title(&model.source, &model.name),
                     tokens_per_second: tokens as f64 * 1000.0 / millis as f64,
                 });
             }
-            Ok(Answered {
-                chat,
-                cut_off,
-                shortened: shortened || left_out,
-            })
+            (cut, short) = (cut_off, shortened || left_out);
         }
-        Err(problem) if !talk.stopped.load(Ordering::SeqCst) => Err(problem),
-        _ => Ok(Answered {
-            chat,
-            cut_off: false,
-            shortened: left_out,
-        }),
+        Err(why) if !talk.stopped.load(Ordering::SeqCst) => problem = Some(why),
+        _ => {}
     }
+    Written {
+        text,
+        cut_off: cut,
+        shortened: short,
+        problem,
+    }
+}
+
+/// Lets a model answer the last message, and saves the answer. If the user stops it or it breaks off, what is there
+/// already is kept.
+#[tauri::command(async)]
+pub fn answer(
+    app: AppHandle,
+    talk: State<Talk>,
+    id: &str,
+    source: String,
+    model: String,
+    think: bool,
+    pieces: Channel<Piece>,
+) -> Result<Answered, String> {
+    let _answering = Answering::start(&talk)?;
+    let store = talk.store(&app)?;
+    let mut chat = store.load(id).map_err(word)?;
+    let model = Model { source, name: model };
+    let written = write(&app, &talk, &chat.messages, &model, think, &pieces);
+    if !written.text.trim().is_empty() {
+        chat = store.keep(id, written.text, model).map_err(word)?;
+    }
+    written.problem.map_or(
+        Ok(Answered {
+            chat,
+            cut_off: written.cut_off,
+            shortened: written.shortened,
+        }),
+        Err,
+    )
+}
+
+#[derive(Serialize)]
+pub struct Unsaved {
+    cut_off: bool,
+    shortened: bool,
+}
+
+/// Lets a model answer in a chat that only the page knows. It never gets to the disk, and the store isn't even opened.
+#[tauri::command(async)]
+pub fn answer_incognito(
+    app: AppHandle,
+    talk: State<Talk>,
+    messages: Vec<Said>,
+    source: String,
+    model: String,
+    think: bool,
+    pieces: Channel<Piece>,
+) -> Result<Unsaved, String> {
+    let _answering = Answering::start(&talk)?;
+    if messages
+        .last()
+        .is_none_or(|one| one.text.trim().is_empty() || one.text.len() > LONGEST_MESSAGE)
+    {
+        return Err("message-too-long".into());
+    }
+    let written = write(&app, &talk, &messages, &Model { source, name: model }, think, &pieces);
+    written.problem.map_or(
+        Ok(Unsaved {
+            cut_off: written.cut_off,
+            shortened: written.shortened,
+        }),
+        Err,
+    )
 }
 
 #[tauri::command]

@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.os.SystemClock
+import android.util.Base64
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +24,14 @@ import kotlinx.coroutines.withContext
 import link.Link
 import org.json.JSONObject
 
-enum class Step { NoLock, Locked, Welcome, Starting, SignIn, Approval, Nearby, Scan, Number, Opening, Trouble, Chat, Settings, Device }
+enum class Step {
+    NoLock, Locked, Choose, Starting, SignIn, Approval, Nearby, Scan, Number, Opening, Trouble, Chat,
+    /** Setting up models on this phone. */
+    SetPhone, SetSource, SetList, SetHub, SetDone,
+    Settings, Models, Hub, Looks, Privacy, Device, System;
+
+    val sets get() = this in SetPhone..SetDone
+}
 
 /** What was measured about the way home. */
 class Way(val tunnelSafe: Boolean, val pageSafe: Boolean, val direct: Boolean)
@@ -32,6 +40,7 @@ class Way(val tunnelSafe: Boolean, val pageSafe: Boolean, val direct: Boolean)
 class Brain(application: Application) : AndroidViewModel(application) {
     private val keeper = Keeper(application)
     private val home = Home(application)
+    private val local: Local
     val news = News(application, viewModelScope)
     private val small = application.getSharedPreferences("app", Context.MODE_PRIVATE)
     private val ways = application.getSystemService(ConnectivityManager::class.java)
@@ -40,7 +49,7 @@ class Brain(application: Application) : AndroidViewModel(application) {
 
     private var secure by mutableStateOf(true)
     /** Whether the app asks who is there. Its keys then work only after an unlock. */
-    var verify by mutableStateOf(!home.open)
+    var verify by mutableStateOf(true)
         private set
     /** The keys are being replaced. */
     var changing by mutableStateOf(false)
@@ -48,12 +57,33 @@ class Brain(application: Application) : AndroidViewModel(application) {
     /** What went wrong with that. */
     var unchanged by mutableStateOf("")
         private set
-    private var locked by mutableStateOf(home.paired && !home.open)
+    private var locked by mutableStateOf(true)
     var paired by mutableStateOf(home.paired)
         private set
     /** A page over the chats, or null. */
     private var place by mutableStateOf<Step?>(null)
-    private var welcomed by mutableStateOf(small.getBoolean("welcomed", false))
+    /** Where the AI runs: "phone", "home", or nothing before the user has chosen. */
+    var where by mutableStateOf(small.getString("where", "").orEmpty())
+        private set
+    val onPhone get() = where == "phone"
+    private val side: Side get() = if (onPhone) local else home
+    /** The page of the setup for models on this phone. */
+    private var setup by mutableStateOf(Step.SetPhone)
+    /** That setup was finished once. */
+    private var set by mutableStateOf(small.getBoolean("set", false))
+    /** New chats are saved nowhere. */
+    var secretFirst by mutableStateOf(small.getBoolean("secret", false))
+        private set
+    /** This chat is saved nowhere, because the user wants it that way. */
+    var secret by mutableStateOf(false)
+        private set
+    /** Whether such a chat is possible. At home, the computer decides. */
+    val maySecret get() = onPhone || homeSecret && unsaved.isEmpty()
+    private var homeSecret by mutableStateOf(false)
+    /** Home saves chats, and doesn't allow others for this phone. */
+    val mustSave get() = !onPhone && !homeSecret && opened && unsaved.isEmpty()
+    /** What was kept can't be opened any more, because the phone's screen lock was removed. */
+    var lost by mutableStateOf(false)
     private var nearby by mutableStateOf(small.getBoolean("nearby", false))
     private var stage by mutableStateOf("starting")
     private var opened by mutableStateOf(false)
@@ -81,9 +111,12 @@ class Brain(application: Application) : AndroidViewModel(application) {
     /** A word from the gateway or this app; Words.kt has the text for it. */
     var trouble by mutableStateOf("")
         private set
-    var models by mutableStateOf(emptyList<Model>())
-        private set
-    var model by mutableStateOf(0)
+    private var homeModels by mutableStateOf(emptyList<Model>())
+    private var homeModel by mutableStateOf(0)
+    val models get() = if (onPhone) Library.stored.map { Model("phone", it.id, it.title) } else homeModels
+    var model: Int
+        get() = if (onPhone) Library.stored.indexOfFirst { it.id == Library.used } else homeModel
+        set(place) { if (onPhone) Library.stored.getOrNull(place)?.let { Library.use(it.id) } else homeModel = place }
     var think by mutableStateOf(false)
     val said = mutableStateListOf<Message>()
     /** The answer that is being written, or null. */
@@ -123,8 +156,9 @@ class Brain(application: Application) : AndroidViewModel(application) {
     val step: Step
         get() = when {
             !secure -> Step.NoLock
-            paired && locked -> Step.Locked
-            !paired && !welcomed -> Step.Welcome
+            locked -> Step.Locked
+            where.isEmpty() -> Step.Choose
+            onPhone -> if (place != null) place!! else if (!set || models.isEmpty()) setup else Step.Chat
             stage == "sign-in" -> if (page.isEmpty()) Step.Starting else Step.SignIn
             stage == "approval" -> Step.Approval
             trouble.isNotEmpty() -> place ?: Step.Trouble
@@ -143,21 +177,29 @@ class Brain(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        Library.begin(application)
+        local = Local(application, Vault(application))
+        sync()
+        locked = verify
+        if (!locked) unlock()
+        secret = secretFirst && maySecret
+        loose = secret
         ways.registerDefaultNetworkCallback(network)
     }
 
     override fun onCleared() {
         ways.unregisterNetworkCallback(network)
+        local.away()
         turns.executor.execute { Link.stop() }
     }
 
     /** Runs while the app is on the screen. */
     suspend fun watch() {
         secure = getApplication<Application>().getSystemService(KeyguardManager::class.java).isDeviceSecure
-        if (paired && verify && left != 0L && SystemClock.elapsedRealtime() - left > rest * 1000L) lock()
+        if (verify && left != 0L && SystemClock.elapsedRealtime() - left > rest * 1000L) lock()
         left = 0
         while (true) {
-            if (step != Step.NoLock && step != Step.Welcome) {
+            if (where == "home" && step != Step.NoLock && (!locked || paired)) {
                 val now = withContext(turns) {
                     try {
                         Link.start(keeper, getApplication<Application>().filesDir.resolve("tailscale").apply { mkdirs() }.path)
@@ -172,14 +214,15 @@ class Brain(application: Application) : AndroidViewModel(application) {
                 }
                 if (stage == "connected" && paired && !locked && !opened && trouble.isEmpty()) open()
             }
-            if (paired && !locked) news.look()
+            if (onPhone && !locked && !opened) { opened = true; look() }
+            if (!locked && where.isNotEmpty()) news.look()
             delay(700)
         }
     }
 
     fun leave() {
         left = SystemClock.elapsedRealtime()
-        if (rest == 0 && paired && verify && !locked) lock()
+        if (rest == 0 && verify && !locked) lock()
     }
 
     /** Opens the settings, the page about this phone, or goes back to the chats. */
@@ -191,14 +234,90 @@ class Brain(application: Application) : AndroidViewModel(application) {
 
     private fun lock() {
         stop()
-        Link.leave()
+        if (where == "home") Link.leave()
+        local.lock()
+        Library.token = ""
         locked = true
         opened = false
     }
 
+    private val open get() = if (home.paired) home.open else local.vault.open
+
+    private fun sync() {
+        verify = !open
+    }
+
     fun unlock() {
+        try {
+            if (!local.vault.unlock(open)) { lost = true; viewModelScope.launch { local.deleteAll() } }
+            // The keys for home were changed or made anew meanwhile.
+            local.vault.change(open)
+            Library.token = small.getString("token", null)?.let { runCatching { String(local.vault.unseal(Base64.decode(it, Base64.NO_WRAP), "token")) }.getOrNull() }.orEmpty()
+        } catch (_: Problem) {
+            locked = true
+            return
+        }
         locked = false
         trouble = ""
+    }
+
+    /** Switches between this phone and home. */
+    fun choose(new: String) {
+        if (new == where) return
+        viewModelScope.launch {
+            stop()
+            answering?.join()
+            clear()
+            chats = emptyList()
+            found = null
+            unsaved = ""
+            hint = ""
+            trouble = ""
+            opened = false
+            place = null
+            setup = Step.SetPhone
+            if (where == "phone") local.away()
+            if (where == "home") withContext(turns) { runCatching { Link.stop() } }
+            stage = "starting"
+            where = new
+            small.edit().putString("where", new).apply()
+        }
+    }
+
+    /** The pages of the setup. After the last one, the chat. */
+    fun setUp(to: Step?) {
+        if (to != null) { setup = to; return }
+        set = true
+        small.edit().putBoolean("set", true).apply()
+        place = null
+    }
+
+    /** Before the chat can begin for the first time, or again without any model. */
+    val first get() = !set
+
+    fun keepToken(token: String) {
+        Library.token = token
+        small.edit().apply { if (token.isEmpty()) remove("token") else putString("token", Base64.encodeToString(local.vault.seal(token.toByteArray(), "token"), Base64.NO_WRAP)) }.apply()
+    }
+
+    fun beSecret(yes: Boolean) {
+        if (said.isEmpty()) { secret = yes && maySecret; loose = secret }
+    }
+
+    fun beSecretFirst(yes: Boolean) {
+        secretFirst = yes
+        small.edit().putBoolean("secret", yes).apply()
+        beSecret(yes)
+    }
+
+    /** All chats on this phone. Those at home stay. */
+    fun deleteAll() {
+        viewModelScope.launch {
+            stop()
+            answering?.join()
+            local.deleteAll()
+            if (onPhone) { clear(); look() }
+        }
     }
 
     fun useWallpaper(yes: Boolean) {
@@ -228,7 +347,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
         unchanged = ""
         viewModelScope.launch {
             try {
-                home.changeKeys(open = !yes)
+                if (paired) home.changeKeys(open = !yes)
+                withContext(kotlinx.coroutines.Dispatchers.IO) { local.vault.change(!yes) }
             } catch (problem: Problem) {
                 when (problem.word) {
                     "locked" -> lock()
@@ -241,15 +361,10 @@ class Brain(application: Application) : AndroidViewModel(application) {
                 // The phone's key store refused.
                 unchanged = "failed"
             } finally {
-                verify = !home.open
+                sync()
                 changing = false
             }
         }
-    }
-
-    fun begin() {
-        welcomed = true
-        small.edit().putBoolean("welcomed", true).apply()
     }
 
     fun nearbyAsked() {
@@ -280,7 +395,7 @@ class Brain(application: Application) : AndroidViewModel(application) {
         if (opening?.isActive == true) return
         opening = viewModelScope.launch {
             guarded {
-                models = try {
+                homeModels = try {
                     home.models()
                 } catch (problem: Problem) {
                     if (problem.word != "away") throw problem
@@ -289,9 +404,10 @@ class Brain(application: Application) : AndroidViewModel(application) {
                     home.models()
                 }
                 // An earlier change of the keys may have shown only now how it ended.
-                verify = !home.open
-                model = 0
-                if (models.isEmpty()) trouble = "no-model" else {
+                sync()
+                runCatching { local.vault.change(open) }
+                homeModel = 0
+                if (homeModels.isEmpty()) trouble = "no-model" else {
                     look()
                     opened = true
                     if (current.isNotEmpty()) refresh()
@@ -300,10 +416,10 @@ class Brain(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Asks home about the saved chats. Gives null if that didn't work, and then says why. */
+    /** Asks about the saved chats, wherever they are. Gives null if that didn't work, and then says why. */
     private suspend fun home(wish: String, about: JSONObject = JSONObject()): JSONObject? {
         try {
-            return home.chats(wish, about).also { unsaved = ""; hint = "" }
+            return side.chats(wish, about).also { unsaved = ""; hint = "" }
         } catch (problem: Problem) {
             when (problem.word) {
                 "locked" -> lock()
@@ -324,7 +440,11 @@ class Brain(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun look() {
-        home("list")?.let { chats = listed(it) }
+        val answer = home("list") ?: return
+        chats = listed(answer)
+        // Before 0.5, AIDirectio didn't say so, and allowed it.
+        homeSecret = answer.optBoolean("incognito", true)
+        if (said.isEmpty() && secretFirst && !loose) beSecret(true)
     }
 
     private fun listed(answer: JSONObject): List<Listed> {
@@ -361,6 +481,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
             stop()
             answering?.join()
             clear()
+            secret = false
+            loose = false
             current = id
             fill(chat)
             chat.optJSONObject("model")?.let { last ->
@@ -438,7 +560,7 @@ class Brain(application: Application) : AndroidViewModel(application) {
                     Unit
                 }
                 if (!loose) try {
-                    home.askSaved(models[model], think, current, text, hear)
+                    side.askSaved(models[model], think, current, text, hear)
                 } catch (problem: Problem) {
                     if (problem.word !in NOT_SAVING) throw problem
                     // It goes on without being saved, and the screen says so.
@@ -447,7 +569,7 @@ class Brain(application: Application) : AndroidViewModel(application) {
                     current = ""
                     notSaving(problem.word)
                 }
-                if (loose) home.ask(models[model], think, said.toList(), hear)
+                if (loose) side.ask(models[model], think, said.toList(), hear)
                 if (end == null) throw Problem("answer-broke")
                 if (note.isNotEmpty()) Unit else if (end.optBoolean("cut_off")) note = "cut-off" else if (end.optBoolean("shortened")) note = "shortened"
             } catch (problem: Problem) {
@@ -458,6 +580,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
             if (written.isNotBlank()) said += Message(false, written) else if (!kept && text != null && said.isNotEmpty()) {
                 said.removeAt(said.lastIndex)
                 if (draft.isEmpty()) draft = text
+                // The next try may be saved again.
+                if (word == "must-save" && said.isEmpty() && !secret) loose = false
             }
             answer = null
             when (word) {
@@ -487,7 +611,8 @@ class Brain(application: Application) : AndroidViewModel(application) {
         said.clear()
         note = ""
         current = ""
-        loose = false
+        secret = secretFirst && maySecret
+        loose = secret
     }
 
     fun measure() {
@@ -502,7 +627,7 @@ class Brain(application: Application) : AndroidViewModel(application) {
         stop()
         home.forget()
         paired = false
-        verify = true
+        sync()
         place = null
         opened = false
         clear()
@@ -519,10 +644,9 @@ class Brain(application: Application) : AndroidViewModel(application) {
         stage = "starting"
         page = ""
         trouble = ""
-        welcomed = false
-        pictures = false
-        rest = 60
-        small.edit().clear().putBoolean("wallpaper", wallpaper).putString("theme", theme).apply()
+        nearby = false
+        where = ""
+        small.edit().remove("nearby").remove("where").apply()
         viewModelScope.launch(turns) { try { Link.signOut() } catch (_: Exception) { Link.stop() } }
     }
 

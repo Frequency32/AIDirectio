@@ -24,6 +24,8 @@ export type Backend = {
   engine(): Promise<EngineId>;
   add(id: string | null, text: string): Promise<Chat>;
   answer(id: string, model: ModelName, think: boolean, tell: (piece: Piece) => void): Promise<{ chat: Chat; cut_off: boolean; shortened: boolean }>;
+  /** Answers in a chat that is saved nowhere. */
+  incognito(messages: Message[], model: ModelName, think: boolean, tell: (piece: Piece) => void): Promise<{ cut_off: boolean; shortened: boolean }>;
   stop(): Promise<void>;
   rename(id: string, name: string): Promise<void>;
   search(words: string): Promise<Found[]>;
@@ -46,6 +48,11 @@ export const desktop: Backend = {
     const pieces = new Channel<Piece>();
     pieces.onmessage = tell;
     return invoke("answer", { id, source: model.source, model: model.name, think, pieces });
+  },
+  incognito: (messages, model, think, tell) => {
+    const pieces = new Channel<Piece>();
+    pieces.onmessage = tell;
+    return invoke("answer_incognito", { messages, source: model.source, model: model.name, think, pieces });
   },
   stop: () => invoke("stop_answer"),
   rename: (id, name) => invoke("rename_chat", { id, name }),
@@ -70,6 +77,8 @@ export class Session {
   engine = $state<EngineId>("ollama");
   loaded = $state(false);
   open = $state.raw<Chat | null>(null);
+  /** This chat is only here in the memory, and gone with the next one. */
+  secret = $state(false);
   model = $state("");
   think = $state(false);
   /** The answer being written, and the chat it belongs to. */
@@ -118,7 +127,7 @@ export class Session {
     try {
       await this.#list();
       const open = this.open;
-      if (!open || this.live || this.sending) return;
+      if (!open || this.secret || this.live || this.sending) return;
       const now = this.chats.some((one) => one.id === open.id) ? await this.#backend.open(open.id) : null;
       if (this.open !== open || this.live || this.sending) return;
       if (now) this.open = now;
@@ -133,8 +142,11 @@ export class Session {
     this.model = last ? key(last) : "";
   }
 
-  start() {
+  start(secret = false) {
+    // Nobody will ever see the rest of this answer.
+    if (this.secret && this.live) this.stop();
     this.open = null;
+    this.secret = secret;
     this.problem = null;
     this.cutOff = false;
     this.shortened = false;
@@ -151,6 +163,11 @@ export class Session {
   /** Returns false if the message wasn't saved, so that the user can keep it. */
   async send(text: string): Promise<boolean> {
     if (this.live || this.sending || !this.chosen) return false;
+    if (this.secret) {
+      this.open = { id: "", name: "", model: null, messages: [...(this.open?.messages ?? []), { role: "user", text }] };
+      void this.answer();
+      return true;
+    }
     this.sending = true;
     this.problem = null;
     try {
@@ -173,12 +190,26 @@ export class Session {
     this.shortened = false;
     this.live = { id: chat.id, thinking: "", text: "" };
     const here = () => this.open?.id === chat.id;
+    const how = { source: model.source, name: model.name };
+    const tell = (piece: Piece) => {
+      if (!this.live) return;
+      if ("text" in piece) this.live.text += piece.text;
+      else if ("thinking" in piece) this.live.thinking += piece.thinking;
+    };
+    if (this.secret) {
+      try {
+        const result = await this.#backend.incognito(chat.messages, how, this.think, tell);
+        if (here()) [this.cutOff, this.shortened] = [result.cut_off, result.shortened];
+      } catch (problem) {
+        if (here()) this.problem = problem;
+      }
+      const text = this.live.text;
+      if (here() && text.trim()) this.open = { ...chat, messages: [...chat.messages, { role: "assistant", text }] };
+      this.live = null;
+      return;
+    }
     try {
-      const result = await this.#backend.answer(chat.id, { source: model.source, name: model.name }, this.think, (piece) => {
-        if (!this.live) return;
-        if ("text" in piece) this.live.text += piece.text;
-        else if ("thinking" in piece) this.live.thinking += piece.thinking;
-      });
+      const result = await this.#backend.answer(chat.id, how, this.think, tell);
       if (here()) [this.open, this.cutOff, this.shortened] = [result.chat, result.cut_off, result.shortened];
     } catch (problem) {
       // What was already written has been saved.
@@ -257,6 +288,10 @@ export function sample(): Backend {
     answer: async (id) => {
       push(id, { role: "assistant", text: t("This is only a design preview, so no AI is answering. Chatting works in the desktop app.") });
       return { chat: find(id), cut_off: false, shortened: false };
+    },
+    incognito: async (_messages, _model, _think, tell) => {
+      tell({ text: t("This is only a design preview, so no AI is answering. Chatting works in the desktop app.") });
+      return { cut_off: false, shortened: false };
     },
     rename: async (id, name) => { all = all.map((one) => (one.id === id ? { ...one, name } : one)); },
     search: async (words) => all.filter((one) => JSON.stringify(one).toLowerCase().includes(words.trim().toLowerCase())).map(({ id, name }) => ({ id, name, place: "" })),

@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "AIDIter"
 include(":app")
+// Measures models on real phones; not part of AIDIter.
+include(":trial")

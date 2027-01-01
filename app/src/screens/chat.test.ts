@@ -5,6 +5,8 @@ import { Updates } from "../lib/updates.svelte";
 import Chat from "./Chat.svelte";
 
 let kept: Kept[];
+/** The last thing that was asked incognito. */
+let asked: unknown;
 let backend: Backend;
 let session: Session;
 /** A device changed something. */
@@ -50,6 +52,10 @@ beforeEach(() => {
         fail: failed,
       };
     }),
+    incognito: (messages, model, think, tell) => new Promise((done, failed) => {
+      asked = messages;
+      writing = { think, model: `${model.source}/${model.name}`, tell, finish: (_, cut_off = false, shortened = false) => done({ cut_off, shortened }), fail: failed };
+    }),
     stop: vi.fn(async () => {}),
     rename: async (id, name) => { kept.find((one) => one.id === id)!.name = name; },
     search: async (words) => kept.filter((one) => JSON.stringify(one).includes(words)).map(({ id, name }) => ({ id, name, place: `…${words}…` })),
@@ -59,6 +65,39 @@ beforeEach(() => {
   };
 });
 afterEach(() => unmount(page));
+
+test("an incognito chat is never given to the store, and is gone with the next chat", async () => {
+  const add = vi.spyOn(backend, "add");
+  const answer = vi.spyOn(backend, "answer");
+  await show();
+  await click("Incognito");
+  expect(text()).toContain("Just Between Us");
+  await type("secret one");
+  writing!.tell({ text: "I see." });
+  writing!.finish("");
+  await settle();
+  expect(bubbles()).toEqual(["secret one", "I see."]);
+  await type("secret two");
+  expect(asked).toEqual([{ role: "user", text: "secret one" }, { role: "assistant", text: "I see." }, { role: "user", text: "secret two" }]);
+  // A device changes something meanwhile, and the answer breaks off: what is there stays.
+  changed();
+  writing!.tell({ text: "Half" });
+  writing!.fail("answer-broke");
+  await settle();
+  expect(bubbles()).toEqual(["secret one", "I see.", "secret two", "Half"]);
+  expect(button("Delete…")).toBeUndefined();
+  await type("third");
+  await click("New Chat");
+  expect(backend.stop).toHaveBeenCalled();
+  writing!.finish("");
+  await settle();
+  expect(text()).not.toContain("secret");
+  expect(text()).toContain("What's on Your Mind?");
+  expect([add.mock.calls.length, answer.mock.calls.length, kept.length]).toEqual([0, 0, 1]);
+  // The next one is saved as always.
+  await type("open");
+  expect(add).toHaveBeenCalledOnce();
+});
 
 test("a question is answered bit by bit, as text and never as HTML", async () => {
   await show();

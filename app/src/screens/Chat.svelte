@@ -1,6 +1,7 @@
 <script lang="ts">
   import Select from "../lib/Select.svelte";
   import { many, say, t } from "../lib/language.svelte";
+  import HatGlasses from "@lucide/svelte/icons/hat-glasses";
   import Pencil from "@lucide/svelte/icons/pencil";
   import Plus from "@lucide/svelte/icons/plus";
   import SendHorizontal from "@lucide/svelte/icons/send-horizontal";
@@ -98,7 +99,7 @@
           <button class="button" type="button" onclick={() => (naming = null)}>{t("Cancel")}</button>
         </form>
       {:else}
-        <h1>{session.open?.name ?? t("New Chat")}{#if session.open && !session.live}
+        <h1>{session.secret ? t("Incognito") : session.open?.name ?? t("New Chat")}{#if session.open && !session.secret && !session.live}
           <button class="pen" aria-label={t("Rename This Chat")} title={t("Rename This Chat")} onclick={() => (naming = session.open!.name)}><Pencil size={16} aria-hidden="true" /></button>{/if}</h1>
       {/if}
       <div class="row">
@@ -108,7 +109,10 @@
           </div>
           {#if session.engine !== "ollama"}<span class="small soft">{t("with {name}", { name: ENGINES[session.engine].name })}</span>{/if}
         {/if}
-        {#if session.open && !session.live}
+        {#if !session.open && ready}
+          <button class="button secret" aria-pressed={session.secret} onclick={() => session.start(!session.secret)}><HatGlasses size={18} aria-hidden="true" /> {t("Incognito")}</button>
+        {/if}
+        {#if session.open && !session.secret && !session.live}
           {#if deleting}
             <button class="button" onclick={() => (deleting = false)}>{t("Keep")}</button>
             <button class="button risky" onclick={() => { deleting = false; void session.remove(session.open!.id); }}>{t("Delete Chat")}</button>
@@ -118,6 +122,7 @@
         {/if}
       </div>
     </div>
+    {#if session.secret && session.open}<p class="veil small"><HatGlasses size={18} aria-hidden="true" /> {t("This chat isn't saved. It's gone when you open another one or close AIDirectio.")}</p>{/if}
     <div class="messages" bind:this={messages} aria-live="polite" aria-busy={!!live}>
       {#each session.open?.messages ?? [] as message}{#if message.role === "user"}<p class="mine">{message.text}</p>{:else}<Answer text={message.text} />{/if}{/each}
       {#if live}
@@ -129,8 +134,13 @@
       {#if session.cutOff}<p class="soft small">{t("The answer was cut off here because it got too long. Write “go on” to continue.")}</p>{/if}
       {#if session.shortened}<p class="soft small">{t("This chat is now longer than the model can keep in mind, so it no longer sees the oldest messages. For a new topic, start a new chat.")}</p>{/if}
       {#if session.loaded && !session.open && !problem && !session.outdated && ready}
-        <div class="hello"><House size={136} /><h2>{t("What's on Your Mind?")}</h2>
-          <p class="soft">{t("Ask anything. Your chats stay on this computer and are encrypted on its disk. A model can be wrong, so check what matters.")}</p></div>
+        {#if session.secret}
+          <div class="hello"><span class="hat"><HatGlasses size={56} aria-hidden="true" /></span><h2>{t("Just Between Us")}</h2>
+            <p class="soft">{t("This chat isn't saved. It's gone when you open another one or close AIDirectio.")}</p></div>
+        {:else}
+          <div class="hello"><House size={136} /><h2>{t("What's on Your Mind?")}</h2>
+            <p class="soft">{t("Ask anything. Your chats stay on this computer and are encrypted on its disk. A model can be wrong, so check what matters.")}</p></div>
+        {/if}
       {/if}
       {#if session.outdated}
         <Update {updates} ended={() => session.load()} />
@@ -173,6 +183,9 @@
   .mine { align-self: flex-end; max-width: 80%; padding: 0.75rem 1.25rem; border-radius: 1.375rem 1.375rem 0.375rem; background: linear-gradient(var(--act), var(--act-deep)); color: var(--on-act); }
   .hello { display: grid; justify-items: center; gap: 0.75rem; margin: auto; padding: 1rem 0; text-align: center; }
   .hello h2 { font-size: 2.125rem; } .hello p { max-width: 46ch; }
+  .hat { display: grid; place-items: center; width: 8.5rem; height: 8.5rem; border-radius: 50%; background: var(--act-deep); color: var(--on-act); }
+  .secret[aria-pressed="true"] { border-color: var(--brass); background: var(--brass-wash); }
+  .veil { display: flex; align-items: center; gap: 0.75rem; margin: 0 var(--side); padding: 0.625rem 1.125rem; border-radius: 1rem; background: var(--act-deep); color: var(--on-act); }
   .waking { display: flex; align-items: center; gap: 0.875rem; }
   .name { display: flex; flex: 1; gap: 0.5rem; }
   .name .field { flex: 1; min-width: 8rem; }

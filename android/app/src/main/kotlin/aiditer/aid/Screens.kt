@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.annotation.DrawableRes
@@ -87,12 +88,19 @@ fun Screens(brain: Brain, unlock: () -> Unit, prove: (() -> Unit) -> Unit) {
     ) { step ->
         when (step) {
             Step.Chat -> Chat(brain)
-            Step.Settings -> SettingsPage(brain, prove)
+            Step.Choose -> Choose(brain)
+            Step.SetPhone -> SetPhone(brain)
+            Step.SetSource -> SetSource(brain)
+            Step.SetList -> SetList(brain)
+            Step.SetHub -> HubPage(brain, { brain.setUp(Step.SetSource) }, 2)
+            Step.SetDone -> SetDone(brain)
+            Step.Settings -> SettingsPage(brain)
+            Step.Models -> ModelsPage(brain)
+            Step.Hub -> HubPage(brain, { brain.go(Step.Models) })
+            Step.Looks -> LooksPage(brain)
+            Step.Privacy -> PrivacyPage(brain, prove)
+            Step.System -> SystemPage(brain)
             Step.Device -> DevicePage(brain)
-            Step.Welcome -> Page(null, MaterialShapes.Cookie12Sided, R.string.app_name, R.string.welcome_text, under = R.string.made_for) {
-                Main(R.string.get_started, brain::begin)
-                LanguageButton()
-            }
             Step.NoLock -> NoLock()
             Step.Locked -> {
                 // Asks at once, but not before the app is in front: Android would drop the question. The button is for a second try.
@@ -102,7 +110,7 @@ fun Screens(brain: Brain, unlock: () -> Unit, prove: (() -> Unit) -> Unit) {
             }
             Step.Starting -> Wait(R.string.starting, R.string.starting_text)
             Step.Opening -> Wait(R.string.opening, R.string.opening_text)
-            Step.SignIn -> SignIn(brain.page)
+            Step.SignIn -> SignIn(brain)
             Step.Approval -> Page(R.drawable.shield, MaterialShapes.Clover4Leaf, R.string.approval, R.string.approval_text)
             Step.Nearby -> Nearby(brain::nearbyAsked)
             Step.Scan -> Scan(brain)
@@ -112,6 +120,7 @@ fun Screens(brain: Brain, unlock: () -> Unit, prove: (() -> Unit) -> Unit) {
                 Page(R.drawable.info, MaterialShapes.SoftBurst, title, text, calm = false) {
                     Main(R.string.again, brain::again)
                     Second(R.string.settings) { brain.go(Step.Settings) }
+                    Other(brain)
                     NewVersion(brain.news)
                 }
             }
@@ -149,7 +158,7 @@ internal fun Plaque(shape: RoundedPolygon, size: Dp, calm: Boolean = true, conte
 }
 
 @Composable
-private fun Frame(actions: @Composable ColumnScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Scaffold { bars ->
+internal fun Frame(actions: @Composable ColumnScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Scaffold { bars ->
     // Lamplight from above.
     val light = MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawRect(Brush.radialGradient(listOf(light, Color.Transparent), Offset(size.width / 2, 0f), size.width)) }.padding(bars), Alignment.TopCenter) {
@@ -166,7 +175,7 @@ private fun Frame(actions: @Composable ColumnScope.() -> Unit = {}, content: @Co
 }
 
 @Composable
-private fun Words(@StringRes title: Int, @StringRes text: Int, @StringRes under: Int? = null) {
+internal fun Words(@StringRes title: Int, @StringRes text: Int, @StringRes under: Int? = null) {
     Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized, textAlign = TextAlign.Center)
     if (under != null) Text(stringResource(under), Modifier.padding(top = 4.dp), MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     Spacer(Modifier.height(16.dp))
@@ -175,7 +184,7 @@ private fun Words(@StringRes title: Int, @StringRes text: Int, @StringRes under:
 }
 
 @Composable
-private fun Main(@StringRes text: Int, action: () -> Unit) {
+internal fun Main(@StringRes text: Int, action: () -> Unit) {
     val height = ButtonDefaults.MediumContainerHeight
     Button(action, shapes = ButtonDefaults.shapesFor(height), modifier = Modifier.fillMaxWidth().heightIn(height), contentPadding = ButtonDefaults.contentPaddingFor(height)) {
         Text(stringResource(text), style = ButtonDefaults.textStyleFor(height))
@@ -183,10 +192,10 @@ private fun Main(@StringRes text: Int, action: () -> Unit) {
 }
 
 @Composable
-private fun Second(@StringRes text: Int, action: () -> Unit) = TextButton(action, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 8.dp).heightIn(48.dp)) { Text(stringResource(text)) }
+internal fun Second(@StringRes text: Int, action: () -> Unit) = TextButton(action, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(top = 8.dp).heightIn(48.dp)) { Text(stringResource(text)) }
 
 @Composable
-private fun Wait(@StringRes title: Int, @StringRes text: Int) = Frame {
+internal fun Wait(@StringRes title: Int, @StringRes text: Int) = Frame {
     LoadingIndicator(Modifier.size(144.dp))
     Spacer(Modifier.height(32.dp))
     Words(title, text)
@@ -202,12 +211,13 @@ private fun NoLock() {
 }
 
 @Composable
-private fun SignIn(page: String) {
+private fun SignIn(brain: Brain) {
     val context = LocalContext.current
     var problem by remember { mutableStateOf(false) }
     Page(R.drawable.shield, MaterialShapes.Clover4Leaf, R.string.sign_in, if (problem) R.string.no_browser else R.string.sign_in_text) {
         // The Go side has checked that this is Tailscale's own site.
-        Main(R.string.open_page) { problem = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE)) }.isFailure }
+        Main(R.string.open_page) { problem = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(brain.page)).addCategory(Intent.CATEGORY_BROWSABLE)) }.isFailure }
+        Other(brain)
     }
 }
 
@@ -235,8 +245,9 @@ private fun Scan(brain: Brain) {
             if (refused) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             else ask.launch(Manifest.permission.CAMERA)
         }
+        Other(brain)
     }
-    Frame {
+    Frame({ Other(brain) }) {
         Scanner(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.extraLargeIncreased).background(Color.Black), brain::scanned)
         Spacer(Modifier.height(32.dp))
         Words(R.string.scan, R.string.scan_text)
@@ -248,6 +259,13 @@ private fun Number(number: String) = Surface(color = MaterialTheme.colorScheme.p
     Row(Modifier.padding(horizontal = 32.dp, vertical = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.Center) {
         Text("${number.take(3)} ${number.drop(3)}", style = MaterialTheme.typography.displayMedium)
     }
+}
+
+/** The way out of connecting to home. */
+@Composable
+private fun Other(brain: Brain) {
+    BackHandler { brain.choose("") }
+    Second(R.string.other_way) { brain.choose("") }
 }
 
 /** Title and text for a word from the gateway or this app. */
@@ -262,6 +280,18 @@ internal fun words(word: String): Pair<Int, Int> = when (word) {
     "answer-broke" -> R.string.broke to R.string.broke_text
     "engine-away" -> R.string.engine_away to R.string.engine_away_text
     "model-not-starting" -> R.string.not_starting to R.string.not_starting_text
+    "must-save" -> R.string.must_save to R.string.must_save_text
+    "phone-memory" -> R.string.phone_memory to R.string.phone_memory_text
+    "phone-full" -> R.string.phone_full to R.string.phone_full_text
+    "model-offline" -> R.string.model_offline to R.string.model_offline_text
+    "model-gone" -> R.string.model_gone to R.string.model_gone_text
+    "model-not-genuine" -> R.string.model_not_genuine to R.string.model_not_genuine_text
+    "model-too-big" -> R.string.model_too_big to R.string.model_too_big_text
+    "needs-token" -> R.string.needs_token to R.string.needs_token_text
+    "no-access" -> R.string.no_access to R.string.no_access_text
+    "needs-wifi" -> R.string.needs_wifi to R.string.needs_wifi_text
+    "file-unreadable" -> R.string.file_unreadable to R.string.file_unreadable_text
+    "file-no-model" -> R.string.file_no_model to R.string.file_no_model_text
     "chat-gone" -> R.string.gone to R.string.gone_text
     "chat-unreadable" -> R.string.unreadable to R.string.unreadable_text
     "chat-disk" -> R.string.disk to R.string.disk_text

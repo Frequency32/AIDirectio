@@ -835,5 +835,10 @@
  "DELETE": "SUPPRIMER",
  "Deleting…": "Suppression…",
  "Remove all chats, engines, models, device access and settings from this computer.": "Supprimer de cet ordinateur tous les chats, moteurs, modèles, accès d’appareils et réglages.",
- "Delete Everything…": "Tout supprimer…"
+ "Delete Everything…": "Tout supprimer…",
+ "Incognito": "Mode privé",
+ "This chat isn't saved. It's gone when you open another one or close AIDirectio.": "Ce chat n’est pas enregistré. Il disparaît quand vous en ouvrez un autre ou fermez AIDirectio.",
+ "Just Between Us": "Juste entre nous",
+ "With Incognito, such a device can also chat without saving. If you don't allow that, it can only chat while its chats can be saved.": "Avec le mode privé, un tel appareil peut aussi discuter sans rien enregistrer. Si vous ne l’autorisez pas, il ne peut discuter que tant que ses chats peuvent être enregistrés.",
+ "May Use Incognito": "Peut utiliser le mode privé"
 }

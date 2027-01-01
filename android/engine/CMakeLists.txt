@@ -1,0 +1,20 @@
+# The engine that runs models on the phone: llama.cpp, and engine.cpp between it and the app. build.sh calls this once for
+# each kind of processor, with LLAMA pointing at the source of llama.cpp.
+cmake_minimum_required(VERSION 3.28)
+project(engine LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+add_compile_options(-ffunction-sections -fdata-sections)
+# Everything in one file, without what the app never uses: no internet, no other programs, no graphics chip.
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(off GGML_NATIVE GGML_OPENMP GGML_LLAMAFILE LLAMA_OPENSSL LLAMA_SUBPROCESS LLAMA_BUILD_TESTS LLAMA_BUILD_TOOLS LLAMA_BUILD_EXAMPLES LLAMA_BUILD_SERVER LLAMA_BUILD_APP LLAMA_ALL_WARNINGS)
+  set(${off} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(LLAMA_BUILD_COMMON ON CACHE BOOL "" FORCE)
+add_subdirectory(${LLAMA} llama EXCLUDE_FROM_ALL)
+add_library(${NAME} SHARED engine.cpp)
+target_link_libraries(${NAME} PRIVATE llama-common llama log)
+target_link_options(${NAME} PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -s)

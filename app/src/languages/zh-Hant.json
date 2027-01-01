@@ -835,5 +835,10 @@
  "DELETE": "刪除",
  "Deleting…": "正在刪除…",
  "Remove all chats, engines, models, device access and settings from this computer.": "從這台電腦上移除所有聊天、引擎、模型、裝置存取權和設定。",
- "Delete Everything…": "刪除全部內容…"
+ "Delete Everything…": "刪除全部內容…",
+ "Incognito": "無痕模式",
+ "This chat isn't saved. It's gone when you open another one or close AIDirectio.": "此聊天不會被儲存。當你開啟另一個聊天或關閉 AIDirectio 時，它就會消失。",
+ "Just Between Us": "只有你我知道",
+ "With Incognito, such a device can also chat without saving. If you don't allow that, it can only chat while its chats can be saved.": "使用無痕模式時，此類裝置也可以在不儲存的情況下聊天。如果你不允許，它只有在聊天能夠被儲存時才能聊天。",
+ "May Use Incognito": "可以使用無痕模式"
 }

@@ -88,6 +88,9 @@ aside { display: none; }
 .talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem max(1rem, 50% - 23rem); }
 .talk:focus-visible { outline-offset: -3px; }
 .talk > * { flex: none; }
+.veil { display: flex; align-items: center; gap: 0.75rem; width: min(100% - 1.5rem, 46rem); margin: 0 auto 0.5rem; padding: 0.625rem 1rem; border-radius: 1rem; background: var(--act-deep); color: var(--on-act); font-size: 0.9375rem; } .veil[hidden] { display: none; }
+.hat { display: grid; place-items: center; width: 9rem; height: 9rem; border-radius: 50%; background: var(--act-deep); color: var(--on-act); } .hat .sign { width: 4rem; height: 4rem; stroke-width: 1.25; }
+.hide[aria-pressed="true"] { border-color: var(--brass); background: var(--brass-wash); }
 .talk > .empty { flex: 1 0 auto; display: grid; gap: 1rem; align-content: center; justify-items: center; text-align: center; } .empty p { max-width: 26rem; }
 .mine { align-self: flex-end; max-width: 85%; padding: 0.75rem 1.125rem; border-radius: 1.375rem 1.375rem 0.375rem; background: linear-gradient(var(--act), var(--act-deep)); color: var(--on-act); white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer { display: grid; gap: 0.875rem; min-width: 0; } .answer p { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -126,7 +129,7 @@ dialog { color: var(--ink); } dialog::backdrop { background: #04100bb3; }
   h1 { font-size: 2.25rem; }
 }
 /* A phone lying down: the words matter more than the picture. */
-@media (max-height: 26rem) { .middle .house, .empty .house { display: none; } .middle { gap: 1rem; } }
+@media (max-height: 26rem) { .middle .house, .empty .house, .empty .hat { display: none; } .middle { gap: 1rem; } }
 /* Very big letters on a small screen: the box for writing gets low, so that something is left of the chat. */
 @media (max-width: 17rem) {
   h1 { font-size: 1.375rem; } .middle, .sheet { padding: 1rem; } .round, .go { width: 48px; height: 48px; } .sign { width: 24px; height: 24px; }

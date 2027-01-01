@@ -48,7 +48,7 @@ class PlainTest {
     fun aPhoneGetsModelsThatFit() {
         val gib = 1024L * 1024 * 1024
         // What Android reports is a little less than what is on the box.
-        val sizes = mapOf(1.8 to 0f, 3.6 to 1f, 5.5 to 1.5f, 7.4 to 2.5f, 11.2 to 3.5f, 15.3 to 5f, 23.0 to 8f, 64.0 to 8f)
+        val sizes = mapOf(1.8 to 0f, 3.6 to 1.5f, 5.5 to 2.5f, 7.4 to 3f, 11.2 to 5f, 15.3 to 7f, 23.0 to 8f, 64.0 to 8f)
         for ((ram, size) in sizes) assertEquals(size, fit((ram * gib).toLong(), 100 * gib, true).biggest)
         assertTrue(fit(8 * gib, gib, false).run { full && slow })
         assertTrue(!fit(8 * gib, 50 * gib, true).run { full || slow })

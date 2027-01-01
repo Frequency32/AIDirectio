@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- To download the models. The engine itself has no internet. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="Model Test" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name=".TrialActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|locale|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name="aiditer.aid.engine.EngineService" android:exported="false" android:isolatedProcess="true" android:process=":engine" />
+    </application>
+</manifest>

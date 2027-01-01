@@ -1,5 +1,10 @@
 package aiditer.aid
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
@@ -23,6 +28,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -78,6 +84,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -115,7 +122,7 @@ private fun Talk(brain: Brain, chats: () -> Unit) {
                 navigationIcon = { IconButton(chats, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.menu), stringResource(R.string.chats)) } },
                 actions = {
                     IconButton(brain::fresh, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.add), stringResource(R.string.new_chat)) }
-                    IconButton({ about = true; brain.measure() }, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.shield), stringResource(R.string.connection)) }
+                    IconButton({ about = true; if (!brain.onPhone) brain.measure() }, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.shield), stringResource(R.string.connection)) }
                 },
             )
         },
@@ -123,8 +130,10 @@ private fun Talk(brain: Brain, chats: () -> Unit) {
     ) { bars ->
         Column(Modifier.fillMaxSize().padding(bars), horizontalAlignment = Alignment.CenterHorizontally) {
             NewVersion(brain.news)
-            if (brain.loose || brain.unsaved.isNotEmpty()) Unsaved(brain.unsaved)
-            if (brain.said.isEmpty()) Empty(brain.unsaved.isEmpty()) else LazyColumn(
+            if (brain.secret) { if (brain.said.isNotEmpty()) Secret() } else if (brain.note != "must-save" && (brain.loose || brain.unsaved.isNotEmpty())) Unsaved(brain.unsaved)
+            // In an empty chat, nothing else would say why the question came back.
+            if (brain.said.isEmpty() && brain.note.isNotEmpty()) Box(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp)) { Note(brain.note) }
+            if (brain.said.isEmpty()) Empty(brain) else LazyColumn(
                 Modifier.widthIn(max = 720.dp).fillMaxSize(), list, PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 itemsIndexed(brain.said) { _, one -> Box(Modifier.animateItem(placementSpec = null, fadeOutSpec = null)) { if (one.mine) Mine(one.text) else Answer(one.text) } }
@@ -134,7 +143,11 @@ private fun Talk(brain: Brain, chats: () -> Unit) {
             }
         }
     }
-    if (about) Connection(brain) { about = false }
+    if (about) { if (brain.onPhone) Inside(brain.secret) { about = false } else Connection(brain) { about = false } }
+    if (brain.lost) AlertDialog(
+        { brain.lost = false }, confirmButton = { Button({ brain.lost = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.go_on)) } },
+        title = { Text(stringResource(R.string.lost)) }, text = { Text(stringResource(R.string.lost_text)) },
+    )
 }
 
 @Composable
@@ -174,26 +187,69 @@ internal fun reason(word: String): Int = when (word) {
 }
 
 @Composable
-private fun Empty(saved: Boolean) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-    Plaque(MaterialShapes.Cookie12Sided, 144.dp) { Gate(88.dp, it) }
-    Spacer(Modifier.height(24.dp))
-    Text(stringResource(R.string.empty), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(12.dp))
-    Text(stringResource(if (saved) R.string.empty_text else R.string.empty_unsaved), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+private fun Secret() = Surface(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.inverseSurface) {
+    Row(Modifier.padding(16.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.mask), null)
+        Text(stringResource(R.string.secret_now), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
+/** The keyboard begins each sentence with a capital letter, if the user has that switched on. */
+internal val SENTENCES = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+
+@Composable
+private fun Empty(brain: Brain) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+    Plaque(MaterialShapes.Cookie12Sided, 144.dp) { if (brain.secret) Icon(painterResource(R.drawable.mask), null, Modifier.size(72.dp), it) else Gate(88.dp, it) }
+    Spacer(Modifier.height(24.dp))
+    Text(stringResource(if (brain.secret) R.string.secret_title else R.string.empty), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmallEmphasized, textAlign = TextAlign.Center)
+    Spacer(Modifier.height(12.dp))
+    val text = when {
+        brain.secret -> if (brain.onPhone) R.string.secret_phone else R.string.secret_home
+        brain.onPhone -> R.string.empty_phone
+        brain.unsaved.isEmpty() -> R.string.empty_text
+        else -> R.string.empty_unsaved
+    }
+    Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    if (brain.maySecret) {
+        Spacer(Modifier.height(20.dp))
+        ToggleButton(brain.secret, brain::beSecret, Modifier.heightIn(48.dp)) {
+            Icon(painterResource(R.drawable.mask), null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.secret))
+        }
+    } else if (brain.mustSave) Text(stringResource(R.string.secret_no), Modifier.padding(top = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+}
+
+/** Which model answers, and where. It opens both to choose from. */
 @Composable
 private fun Models(brain: Brain) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton({ open = true }, enabled = brain.models.size > 1 && brain.answer == null, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.textButtonColors(disabledContentColor = MaterialTheme.colorScheme.onSurface)) {
-            Text(brain.models.getOrNull(brain.model)?.title ?: "", Modifier.weight(1f, false), style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (brain.models.size > 1) Icon(painterResource(R.drawable.down), stringResource(R.string.choose_model))
+    Row(
+        Modifier.clip(MaterialTheme.shapes.large).clickable(brain.answer == null, stringResource(R.string.choose_model), Role.Button) { open = true }.heightIn(48.dp).padding(8.dp, 4.dp),
+        Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f, false)) {
+            Text(brain.models.getOrNull(brain.model)?.title ?: "", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(if (brain.onPhone) R.string.on_phone else R.string.at_home), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        DropdownMenu(open, { open = false }) {
-            brain.models.forEachIndexed { place, one ->
-                DropdownMenuItem({ Text(one.title) }, { brain.model = place; open = false }, trailingIcon = { if (place == brain.model) Icon(painterResource(R.drawable.check), stringResource(R.string.chosen)) })
+        Icon(painterResource(R.drawable.down), null)
+    }
+    if (open) ModalBottomSheet({ open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 24.dp), Arrangement.spacedBy(20.dp)) {
+            Text(stringResource(R.string.your_ai), Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized)
+            Group(R.string.model) {
+                brain.models.forEachIndexed { place, one ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(place == brain.model, role = Role.RadioButton) { brain.model = place; open = false }.heightIn(56.dp).padding(16.dp, 8.dp),
+                        Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+                    ) {
+                        Text(one.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        if (place == brain.model) Icon(painterResource(R.drawable.check), null, tint = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+                if (brain.onPhone) Entry(R.string.manage, stringResource(R.string.manage_text), R.drawable.box, { Next() }) { open = false; brain.go(Step.Models) }
             }
+            Group(R.string.runs) { Places(brain) { open = false } }
         }
     }
 }
@@ -247,7 +303,7 @@ private fun Write(brain: Brain) = Surface(color = MaterialTheme.colorScheme.surf
                 Column(Modifier.padding(8.dp)) {
                     TextField(
                         brain.draft, { if (it.length <= 50_000) brain.draft = it }, Modifier.fillMaxWidth(),
-                        placeholder = { Text(stringResource(R.string.write)) }, maxLines = 6,
+                        keyboardOptions = SENTENCES, placeholder = { Text(stringResource(R.string.write)) }, maxLines = 6,
                         colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                     )
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -293,3 +349,14 @@ private fun Fact(good: Boolean, text: Int) = ListItem(
     leadingContent = { Icon(painterResource(if (good) R.drawable.check else R.drawable.info), null, tint = if (good) LocalSigns.current.private else LocalSigns.current.look) },
     colors = ListItemDefaults.colors(containerColor = Color.Transparent), headlineContent = { Text(stringResource(text)) },
 )
+
+/** Why nothing gets out when the model runs on this phone. */
+@Composable
+private fun Inside(secret: Boolean, close: () -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.inside), Modifier.semantics { heading() }.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMediumEmphasized)
+        Fact(true, R.string.inside_engine)
+        Fact(true, if (secret) R.string.inside_secret else R.string.inside_chats)
+        Fact(true, R.string.inside_offline)
+    }
+}

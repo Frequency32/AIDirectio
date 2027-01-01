@@ -63,6 +63,7 @@ language, with the English text as the key. `es-419.json` (Latin America) holds 
     cd app && npm run check && npm test     # the interface
     tests/vm/run.sh                         # the installed parts, in throwaway virtual machines; see the file
     tests/android/test.sh                   # the Android app, on a virtual phone; see the file
+    tests/android/local.sh <small .gguf>    # models that run on the phone itself, on virtual phones; see the file
     tests/release.sh                        # signing, with throwaway keys
     tests/update.sh                         # from one version to the next, in clean systems; see the file
     tests/languages.sh                      # the packaged window in every language; see the file
@@ -76,7 +77,7 @@ language, with the English text as the key. `es-419.json` (Latin America) holds 
 | `crates/helper` | The only part with admin rights, with a fixed list of actions |
 | `crates/chats` | The encrypted chats |
 | `crates/hardware`, `connection`, `models`, `sources`, `download` | The computer check, the connection check, the list of models, and downloads that are checked |
-| `android` | AIDIter, the Android app, in Kotlin, and Tailscale inside it in Go (`link`) |
+| `android` | AIDIter, the Android app, in Kotlin, Tailscale inside it in Go (`link`), and the engine for models on the phone (`engine`, llama.cpp) |
 | `packages`, `release`, `tests` | Building, signing and testing |
 
 [Plan](PLAN.md) · [Threat model](THREAT_MODEL.md) · [Rules for the look](DESIGN.md)

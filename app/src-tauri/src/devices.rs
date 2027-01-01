@@ -43,6 +43,12 @@ pub fn share_chats(id: &str, yes: bool) -> Result<(), String> {
     client::share_chats(gateway(), id, yes)
 }
 
+/// Whether a device that may see the saved chats may also chat without saving.
+#[tauri::command(async)]
+pub fn allow_incognito(id: &str, yes: bool) -> Result<(), String> {
+    client::allow_incognito(gateway(), id, yes)
+}
+
 /// Lets devices reach the gateway's second door, then opens the page once, as a device would. That also makes
 /// Tailscale fetch the certificate, which can take a minute.
 #[tauri::command(async)]

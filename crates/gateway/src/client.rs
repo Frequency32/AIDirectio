@@ -81,11 +81,20 @@ pub fn remove_device(socket: &Path, id: &str) -> Answer<()> {
 
 /// Whether a device may see, change and delete the saved chats.
 pub fn share_chats(socket: &Path, id: &str, yes: bool) -> Answer<()> {
+    set_right(socket, id, "chats", yes)
+}
+
+/// Whether a device that may see the saved chats may also chat without saving.
+pub fn allow_incognito(socket: &Path, id: &str, yes: bool) -> Answer<()> {
+    set_right(socket, id, "incognito", yes)
+}
+
+fn set_right(socket: &Path, id: &str, right: &str, yes: bool) -> Answer<()> {
     if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err("failed".into());
     }
     let body = if yes { "true" } else { "false" };
-    let path = format!("/devices/{id}/chats");
+    let path = format!("/devices/{id}/{right}");
     ask_within(SOON, socket, "PUT", &path, body.len() as u64, body.as_bytes(), |_| {}).map(drop)
 }
 

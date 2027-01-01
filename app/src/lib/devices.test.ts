@@ -129,16 +129,23 @@ test("only the owner's click lets a device see the saved chats", async () => {
   const backend = sample();
   const share = vi.spyOn(backend, "share");
   await show(backend);
-  const box = () => document.querySelectorAll<HTMLInputElement>(".share input")[1]!;
+  const box = () => [...document.querySelectorAll<HTMLInputElement>(".share input")].at(-1)!;
   expect(box().checked).toBe(false);
   box().click();
   await settle(5);
   expect(share).toHaveBeenCalledExactlyOnceWith("b2", true);
+  // Only now does the other one mean something.
+  const incognito = vi.spyOn(backend, "incognito");
+  expect(text().match(/May Use Incognito/g)).toHaveLength(2);
   expect(box().checked).toBe(true);
-  backend.share = async () => { throw "engine-away"; };
   box().click();
   await settle(5);
-  expect(box().checked).toBe(true);
+  expect(incognito).toHaveBeenCalledExactlyOnceWith("b2", false);
+  expect(box().checked).toBe(false);
+  backend.incognito = async () => { throw "engine-away"; };
+  box().click();
+  await settle(5);
+  expect(box().checked).toBe(false);
 });
 
 test("names and times", () => {

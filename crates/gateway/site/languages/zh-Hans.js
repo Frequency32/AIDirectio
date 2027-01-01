@@ -124,5 +124,11 @@ export default {
   "Windows PC": "Windows 电脑",
   "Linux PC": "Linux 电脑",
   "Device": "设备",
-  "{kind} (App)": "{kind}（应用）"
+  "{kind} (App)": "{kind}（应用）",
+  "Open AIDirectio on Your Computer First": "请先在电脑上打开 AIDirectio",
+  "Your computer has to save every chat of this device, and can't right now. Once it's open there, start a new chat.": "你的电脑必须保存这台设备的每个聊天，但目前无法保存。在电脑上打开它之后，请开始新聊天。",
+  "Incognito. This chat isn't saved.": "无痕模式。此聊天不会被保存。",
+  "Incognito": "无痕模式",
+  "Just Between Us": "只有你我知道",
+  "Your computer doesn't allow Incognito for this device.": "你的电脑不允许这台设备使用无痕模式。",
 };

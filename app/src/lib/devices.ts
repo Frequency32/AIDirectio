@@ -4,7 +4,7 @@ import { real } from "./computer";
 import { sample as sampleTailscale, backend as tailscale, type State as Network } from "./tailscale";
 
 // These mirror `crates/gateway/src/phones.rs` and `app/src-tauri/src/devices.rs`. Times are in seconds since 1970.
-export type Known = { id: string; name: string; added: number; seen: number; chats: boolean };
+export type Known = { id: string; name: string; added: number; seen: number; chats: boolean; incognito: boolean };
 export type Stage = { stage: "none" } | { stage: "shown"; seconds: number } | { stage: "asked"; name: string; number: string } | { stage: "allowed" };
 /** The dark squares of a QR code as an SVG path. This one leads to the page for devices, and adds nobody. */
 export type WebPage = { path: string; side: number; address: string };
@@ -30,6 +30,8 @@ export type Backend = {
   remove(id: string): Promise<void>;
   /** Whether the device may see, change and delete the saved chats. */
   share(id: string, yes: boolean): Promise<void>;
+  /** Whether a device that may see the saved chats may also chat without saving. */
+  incognito(id: string, yes: boolean): Promise<void>;
 };
 
 const desktop: Backend = {
@@ -48,6 +50,7 @@ const desktop: Backend = {
   cancel: () => invoke("cancel_pairing"),
   remove: (id) => invoke("remove_device", { id }),
   share: (id, yes) => invoke("share_chats", { id, yes }),
+  incognito: (id, yes) => invoke("allow_incognito", { id, yes }),
 };
 
 /** Why a name can't be used, or nothing. The helper checks it again. */
@@ -66,7 +69,7 @@ export function when(seconds: number, now = Date.now() / 1000): string {
 export function sample(start: { open?: boolean; certificates?: boolean } = {}): Backend {
   let { open = true, certificates = true } = start;
   const now = Date.now() / 1000;
-  let known: Known[] = [{ id: "a1", name: "Android Phone", added: now - 18 * 86400, seen: now - 60, chats: true }, { id: "b2", name: "Android Tablet", added: now - 200 * 86400, seen: now - 94 * 86400, chats: false }];
+  let known: Known[] = [{ id: "a1", name: "Android Phone", added: now - 18 * 86400, seen: now - 60, chats: true, incognito: true }, { id: "b2", name: "Android Tablet", added: now - 200 * 86400, seen: now - 94 * 86400, chats: false, incognito: true }];
   let stage: Stage = { stage: "none" };
   let asks = 0;
   return {
@@ -81,10 +84,11 @@ export function sample(start: { open?: boolean; certificates?: boolean } = {}): 
     openWebPage: async () => true,
     begin: async () => { asks = 0; stage = { stage: "shown", seconds: 300 }; return { address: "https://home.example.ts.net", typed: "0123456789ABCDEFGHJKMNPQRSTV", path: "M0 0h7v7h-7zM14 0h7v7h-7zM0 14h7v7h-7zM9 9h3v3h-3z", side: 21 }; },
     stage: async () => { if (stage.stage === "shown" && ++asks > 2) stage = { stage: "asked", name: "Android Phone", number: "418302" }; return stage; },
-    allow: async () => { known = [...known, { id: "c3", name: "Android Phone", added: now, seen: now, chats: false }]; stage = { stage: "allowed" }; },
+    allow: async () => { known = [...known, { id: "c3", name: "Android Phone", added: now, seen: now, chats: false, incognito: true }]; stage = { stage: "allowed" }; },
     cancel: async () => { stage = { stage: "none" }; },
     remove: async (id) => { known = known.filter((one) => one.id !== id); },
     share: async (id, yes) => { known = known.map((one) => (one.id === id ? { ...one, chats: yes } : one)); },
+    incognito: async (id, yes) => { known = known.map((one) => (one.id === id ? { ...one, incognito: yes } : one)); },
   };
 }
 

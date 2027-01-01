@@ -30,7 +30,7 @@ Download the file for your system from the [newest release](https://github.com/F
 
 Open AIDirectio from your menu. It guides you from there.
 
-For Android 11 or newer, there is a companion app, **AIDIter**. It has [releases of its own](https://github.com/Frequency32/AIDirectio/releases?q=AIDIter&expanded=true): install the newest `AIDIter-….apk`.
+For Android 11 or newer, there is a companion app, **AIDIter**. It uses your AI at home, or runs a small model on the phone itself, also without AIDirectio and without a connection. It has [releases of its own](https://github.com/Frequency32/AIDirectio/releases?q=AIDIter&expanded=true): install the newest `AIDIter-….apk`.
 
 ## Learn More
 - **[The wiki](https://github.com/Frequency32/AIDirectio/wiki)** explains every screen, step by step, and helps when something doesn't work

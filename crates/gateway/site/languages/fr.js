@@ -124,5 +124,11 @@ export default {
   "Windows PC": "PC Windows",
   "Linux PC": "PC Linux",
   "Device": "Appareil",
-  "{kind} (App)": "{kind} (application)"
+  "{kind} (App)": "{kind} (application)",
+  "Open AIDirectio on Your Computer First": "Ouvrez d’abord AIDirectio sur votre ordinateur",
+  "Your computer has to save every chat of this device, and can't right now. Once it's open there, start a new chat.": "Votre ordinateur doit enregistrer chaque chat de cet appareil et ne le peut pas pour le moment. Une fois AIDirectio ouvert là-bas, commencez un nouveau chat.",
+  "Incognito. This chat isn't saved.": "Mode privé. Ce chat n’est pas enregistré.",
+  "Incognito": "Mode privé",
+  "Just Between Us": "Juste entre nous",
+  "Your computer doesn't allow Incognito for this device.": "Votre ordinateur n’autorise pas le mode privé pour cet appareil.",
 };

@@ -46,11 +46,11 @@ test("a new version of AIDirectio is offered on every screen, and installed by o
 
 const now = 1_800_000_000;
 const facts = await sample().look();
-const calm: Facts = { ...facts, devices: [{ id: "a", name: "My Phone", added: now, seen: now, chats: false }] };
+const calm: Facts = { ...facts, devices: [{ id: "a", name: "My Phone", added: now, seen: now, chats: false, incognito: true }] };
 const about = (more: Partial<Facts>) => judge({ ...calm, ...more }, "nothing", now);
 
 test("a removed device is gone after checking again", async () => {
-  let devices = [{ id: "a", name: "Old Tablet", added: 0, seen: Date.now() / 1000 - 94.5 * 86400, chats: false }];
+  let devices = [{ id: "a", name: "Old Tablet", added: 0, seen: Date.now() / 1000 - 94.5 * 86400, chats: false, incognito: true }];
   await show({ look: async () => ({ ...calm, devices }) });
   expect(text()).toContain("1 Thing Needs a Look");
   expect(text()).toContain("Old Tablet Hasn't Been Used for 94 Days");

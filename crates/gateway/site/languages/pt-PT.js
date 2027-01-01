@@ -124,5 +124,11 @@ export default {
   "Windows PC": "PC com Windows",
   "Linux PC": "PC com Linux",
   "Device": "Dispositivo",
-  "{kind} (App)": "{kind} (Aplicação)"
+  "{kind} (App)": "{kind} (Aplicação)",
+  "Open AIDirectio on Your Computer First": "Abra Primeiro o AIDirectio no Seu Computador",
+  "Your computer has to save every chat of this device, and can't right now. Once it's open there, start a new chat.": "O seu computador tem de guardar todas as conversas deste dispositivo e neste momento não consegue. Quando estiver aberto lá, comece uma nova conversa.",
+  "Incognito. This chat isn't saved.": "Modo anónimo. Esta conversa não é guardada.",
+  "Incognito": "Modo Anónimo",
+  "Just Between Us": "Só Entre Nós",
+  "Your computer doesn't allow Incognito for this device.": "O seu computador não permite o modo anónimo neste dispositivo.",
 };

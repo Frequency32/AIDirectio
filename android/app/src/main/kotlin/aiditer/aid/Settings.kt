@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,16 +72,37 @@ import java.text.NumberFormat
 
 private const val PROJECT = "https://github.com/Frequency32/AIDirectio"
 
-/** `prove` asks who is there, and then does something. Whatever protects less than before needs it. */
+/** The settings: a page for each thing. */
 @Composable
-fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.settings, { brain.go(null) }) {
-    val context = LocalContext.current
-    var sure by remember { mutableStateOf(false) }
-    var choosing by remember { mutableStateOf(false) }
-    var speaking by remember { mutableStateOf(false) }
-    fun browse(page: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE)) }
+fun SettingsPage(brain: Brain) = Sheet(R.string.settings, { brain.go(null) }) {
+    Plain {
+        if (brain.where.isNotEmpty()) Entry(R.string.models, stringResource(R.string.models_text), R.drawable.box, { Next() }) { brain.go(Step.Models) }
+        Entry(R.string.appearance, stringResource(R.string.appearance_text), R.drawable.paint, { Next() }) { brain.go(Step.Looks) }
+        Entry(R.string.privacy, stringResource(R.string.privacy_text), R.drawable.shield, { Next() }) { brain.go(Step.Privacy) }
+        Entry(R.string.device, stringResource(R.string.device_text), R.drawable.phone, { Next() }) { brain.go(Step.Device) }
+        Entry(R.string.system, stringResource(R.string.system_text), R.drawable.turn, { Next() }) { brain.go(Step.System) }
+    }
+    if (brain.where.isNotEmpty()) Group(R.string.runs) { Places(brain) }
+}
 
-    Group(R.string.appearance) {
+/** Where the AI runs, to choose from. */
+@Composable
+internal fun Places(brain: Brain, chosen: () -> Unit = {}) {
+    val mark: @Composable () -> Unit = { Icon(painterResource(R.drawable.check), stringResource(R.string.chosen), tint = MaterialTheme.colorScheme.secondary) }
+    Entry(R.string.on_phone, stringResource(R.string.on_phone_text), R.drawable.phone, { if (brain.onPhone) mark() }) { chosen(); brain.choose("phone") }
+    Entry(R.string.at_home, stringResource(R.string.at_home_text), R.drawable.home, { if (!brain.onPhone) mark() }) { chosen(); brain.choose("home") }
+}
+
+@Composable
+internal fun Next() = Icon(painterResource(R.drawable.next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+internal fun Plain(content: @Composable ColumnScope.() -> Unit) = Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainerHigh) { Column(Modifier.padding(vertical = 8.dp), content = content) }
+
+@Composable
+fun LooksPage(brain: Brain) = Sheet(R.string.appearance, { brain.go(Step.Settings) }) {
+    var speaking by remember { mutableStateOf(false) }
+    Plain {
         Column(Modifier.padding(16.dp, 12.dp), Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium)
             val themes = listOf("" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark)
@@ -92,52 +115,44 @@ fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.set
         Entry(R.string.language, languageNow(), R.drawable.language) { speaking = true }
         if (hasWallpaperColors) Choice(R.string.wallpaper, R.string.wallpaper_text, brain.wallpaper, change = brain::useWallpaper)
     }
-    Group(R.string.privacy) {
+    if (speaking) LanguageSheet { speaking = false }
+}
+
+/** `prove` asks who is there, and then does something. Whatever protects less than before needs it. */
+@Composable
+fun PrivacyPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.privacy, { brain.go(Step.Settings) }) {
+    var sure by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    Group(R.string.opening_app) {
         Choice(R.string.pictures, R.string.pictures_text, brain.pictures) { yes -> if (yes) prove { brain.allowPictures(true) } else brain.allowPictures(false) }
         val about = when {
             brain.changing -> R.string.verify_changing
-            !brain.paired -> R.string.verify_unpaired
             else -> R.string.verify_text
         }
-        Choice(R.string.verify, about, brain.verify, brain.paired && !brain.changing) { yes -> if (yes) brain.askWho(true) else sure = true }
+        Choice(R.string.verify, about, brain.verify, !brain.changing) { yes -> if (yes) prove { brain.askWho(true) } else sure = true }
         if (brain.unchanged.isNotEmpty()) {
             val (title, text) = words(brain.unchanged)
             Said(joined(stringResource(R.string.tag), stringResource(title), stringResource(text), stringResource(if (brain.unchanged in Home.UNSURE) R.string.verify_unsure else R.string.verify_not_changed)))
         }
         if (brain.verify) Entry(R.string.ask_after, stringResource(R.string.ask_after_text), end = { Text(stringResource(after(brain.rest)), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }) { choosing = true }
     }
-    Group(R.string.device) {
-        Entry(R.string.device_open, stringResource(R.string.device_text), R.drawable.phone) { brain.go(Step.Device) }
+    Group(R.string.chats) {
+        Choice(R.string.secret_first, R.string.secret_first_text, brain.secretFirst, change = brain::beSecretFirst)
+        Entry(R.string.delete_all, stringResource(R.string.delete_all_text), R.drawable.bin) { deleting = true }
     }
-    Group(R.string.system) {
-        val news = brain.news
-        Choice(R.string.news, R.string.news_text, news.on, change = news::use)
-        val said = when (news.asked) {
-            "asking" -> R.string.checking
-            "current" -> R.string.check_current
-            "offline" -> R.string.check_offline
-            else -> null
-        }
-        Column(Modifier.padding(16.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(news::check, Modifier.fillMaxWidth().heightIn(48.dp), enabled = news.asked != "asking" && news.progress == null) { Text(stringResource(R.string.check)) }
-            if (said != null) Text(stringResource(said), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
-        NewVersion(news)
-        Row(Modifier.fillMaxWidth().heightIn(56.dp).padding(16.dp, 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(stringResource(R.string.version), style = MaterialTheme.typography.titleMedium)
-            Text(BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Entry(R.string.project, stringResource(R.string.project_text)) { browse(PROJECT) }
-        Entry(R.string.wiki, stringResource(R.string.wiki_text)) { browse("$PROJECT/wiki") }
-    }
-
     if (sure) AlertDialog(
         { sure = false },
         confirmButton = { Button({ sure = false; prove { brain.askWho(false) } }, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) { Text(stringResource(R.string.verify_off)) } },
         dismissButton = { TextButton({ sure = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.verify_off_title)) }, text = { Text(stringResource(R.string.verify_off_text)) },
     )
-    if (speaking) LanguageSheet { speaking = false }
+    if (deleting) AlertDialog(
+        { deleting = false },
+        confirmButton = { Button({ deleting = false; brain.deleteAll() }, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton({ deleting = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.keep)) } },
+        title = { Text(stringResource(R.string.delete_all_title)) }, text = { Text(stringResource(R.string.delete_all_sure)) },
+    )
     if (choosing) AlertDialog(
         { choosing = false },
         confirmButton = { TextButton({ choosing = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.cancel)) } },
@@ -162,6 +177,33 @@ fun SettingsPage(brain: Brain, prove: (() -> Unit) -> Unit) = Sheet(R.string.set
     )
 }
 
+@Composable
+fun SystemPage(brain: Brain) = Sheet(R.string.system, { brain.go(Step.Settings) }) {
+    val context = LocalContext.current
+    fun browse(page: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addCategory(Intent.CATEGORY_BROWSABLE)) }
+    Plain {
+        val news = brain.news
+        Choice(R.string.news, R.string.news_text, news.on, change = news::use)
+        val said = when (news.asked) {
+            "asking" -> R.string.checking
+            "current" -> R.string.check_current
+            "offline" -> R.string.check_offline
+            else -> null
+        }
+        Column(Modifier.padding(16.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(news::check, Modifier.fillMaxWidth().heightIn(48.dp), enabled = news.asked != "asking" && news.progress == null) { Text(stringResource(R.string.check)) }
+            if (said != null) Text(stringResource(said), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        NewVersion(news)
+        Row(Modifier.fillMaxWidth().heightIn(56.dp).padding(16.dp, 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(stringResource(R.string.version), style = MaterialTheme.typography.titleMedium)
+            Text(BuildConfig.VERSION_NAME, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Entry(R.string.project, stringResource(R.string.project_text)) { browse(PROJECT) }
+        Entry(R.string.wiki, stringResource(R.string.wiki_text)) { browse("$PROJECT/wiki") }
+    }
+}
+
 private fun after(seconds: Int): Int = when (seconds) {
     0 -> R.string.after_now
     300 -> R.string.after_5
@@ -170,7 +212,11 @@ private fun after(seconds: Int): Int = when (seconds) {
 }
 
 @Composable
-fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) }) {
+fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) }) { Facts(true) }
+
+/** What this phone has, and which models it can run. */
+@Composable
+internal fun Facts(report: Boolean) {
     val context = LocalContext.current
     var device by remember { mutableStateOf<Device?>(null) }
     var copied by remember { mutableStateOf(false) }
@@ -179,7 +225,7 @@ fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) 
     val now = device
     if (now == null) {
         Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { LoadingIndicator(); Text(stringResource(R.string.looking)) }
-        return@Sheet
+        return
     }
     val fit = now.fit
     val title = stringResource(if (fit.biggest == 0f) R.string.fit_none else R.string.fit_some)
@@ -202,7 +248,7 @@ fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) 
             Text(fact.value, Modifier.weight(1f), textAlign = TextAlign.End)
         }
     }
-    Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
+    if (report) Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.copy_text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         FilledTonalButton({
             val report = buildString {
@@ -220,18 +266,22 @@ fun DevicePage(brain: Brain) = Sheet(R.string.device, { brain.go(Step.Settings) 
 
 /** A page over the chats, with a way back. */
 @Composable
-private fun Sheet(@StringRes title: Int, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun Sheet(@StringRes title: Int?, back: () -> Unit, step: Int = 0, bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = back)
     val bar = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     Scaffold(
         Modifier.nestedScroll(bar.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized) },
-                navigationIcon = { IconButton(back, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.back), stringResource(R.string.back)) } },
-                scrollBehavior = bar,
-            )
+            Column {
+                TopAppBar(
+                    title = { if (title != null) Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = { IconButton(back, IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.back), stringResource(R.string.back)) } },
+                    scrollBehavior = bar,
+                )
+                if (step > 0) Steps(step)
+            }
         },
+        bottomBar = { if (bottom != null) Surface(color = MaterialTheme.colorScheme.surface) { Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 12.dp), Alignment.Center) { Box(Modifier.widthIn(max = 520.dp)) { bottom() } } } },
     ) { bars ->
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bars), Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp), Arrangement.spacedBy(24.dp), content = content)
@@ -240,13 +290,13 @@ private fun Sheet(@StringRes title: Int, back: () -> Unit, content: @Composable 
 }
 
 @Composable
-private fun Group(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun Group(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(stringResource(title), Modifier.padding(horizontal = 16.dp).semantics { heading() }, MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium)
     Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainerHigh) { Column(Modifier.padding(vertical = 8.dp), content = content) }
 }
 
 @Composable
-private fun Choice(@StringRes title: Int, @StringRes text: Int, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) = Row(
+internal fun Choice(@StringRes title: Int, @StringRes text: Int, on: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch, onValueChange = change).padding(16.dp, 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
 ) {
     Names(title, stringResource(text), Modifier.weight(1f))
@@ -254,7 +304,7 @@ private fun Choice(@StringRes title: Int, @StringRes text: Int, on: Boolean, ena
 }
 
 @Composable
-private fun Entry(@StringRes title: Int, text: String, @DrawableRes icon: Int? = null, end: @Composable () -> Unit = {}, open: () -> Unit) = Row(
+internal fun Entry(@StringRes title: Int, text: String, @DrawableRes icon: Int? = null, end: @Composable () -> Unit = {}, open: () -> Unit) = Row(
     Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(16.dp, 12.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
 ) {
     if (icon != null) Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.secondary)
@@ -263,13 +313,13 @@ private fun Entry(@StringRes title: Int, text: String, @DrawableRes icon: Int? =
 }
 
 @Composable
-private fun Names(@StringRes title: Int, text: String, modifier: Modifier) = Column(modifier) {
+internal fun Names(@StringRes title: Int, text: String, modifier: Modifier) = Column(modifier) {
     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** Something that needs a look. */
 @Composable
-private fun Said(text: String) = Surface(Modifier.fillMaxWidth().padding(12.dp, 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large, LocalSigns.current.lookWash, LocalSigns.current.onLookWash) {
+internal fun Said(text: String) = Surface(Modifier.fillMaxWidth().padding(12.dp, 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large, LocalSigns.current.lookWash, LocalSigns.current.onLookWash) {
     Text(text, Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.bodyMedium)
 }

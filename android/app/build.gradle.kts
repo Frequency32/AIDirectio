@@ -15,8 +15,8 @@ android {
         // Android 11: the first whose key store takes a fingerprint or the screen lock for the same key.
         minSdk = 30
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.9.0"
+        versionCode = 11
+        versionName = "0.10.0"
         buildConfigField("boolean", "TEST", "$test")
         // Tailscale is built only for these. Without this, libraries bring parts for others.
         ndk { abiFilters += if (test) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a") }
@@ -25,6 +25,13 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
+    }
+    // The engine for models on this phone, built by ../engine/build.sh.
+    sourceSets["main"].apply {
+        kotlin.directories.add("../engine/kotlin")
+        aidl.directories.add("../engine/aidl")
+        jniLibs.directories.add("../engine/libs")
     }
     buildTypes {
         release {

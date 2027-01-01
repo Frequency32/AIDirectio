@@ -99,11 +99,11 @@
   }
   const time = (seconds: number) => (seconds >= 120 ? many(Math.round(seconds / 60), "It runs out in {count} minute.", "It runs out in {count} minutes.") : many(seconds, "It runs out in {count} second.", "It runs out in {count} seconds."));
   const cancel = () => { code = undefined; stage = { stage: "none" }; return run(backend.cancel); };
-  async function share(id: string, box: HTMLInputElement) {
-    await run(() => backend.share(id, box.checked));
+  async function allow(right: "chats" | "incognito", id: string, box: HTMLInputElement) {
+    await run(() => (right === "chats" ? backend.share : backend.incognito)(id, box.checked));
     await look();
     // Shows what is true, also if it didn't work.
-    box.checked = known.some((one) => one.id === id && one.chats);
+    box.checked = known.some((one) => one.id === id && one[right]);
   }
   const remove = (id: string) => { removing = ""; return run(() => backend.remove(id)).then(look); };
 </script>
@@ -193,11 +193,13 @@
       <h2>{t("Allowed to Chat")}</h2>
       <p class="soft">{t("These devices can chat with the engine you chose here. Only this computer can install models or change settings.")}</p>
       <p class="soft">{t("A device that may see saved chats can also rename and delete them, and its own chats are saved here, encrypted. That works while you're logged in and AIDirectio is open on this computer.")}</p>
+      <p class="soft">{t("With Incognito, such a device can also chat without saving. If you don't allow that, it can only chat while its chats can be saved.")}</p>
       <ul class="list">
         {#each known as one (one.id)}
           <li class="row apart">
             <div><strong>{one.name}</strong><br /><span class="soft">{t("Connected {seen} · Added {added}", { seen: when(one.seen), added: when(one.added) })}</span>
-              <label class="row share"><input type="checkbox" checked={one.chats} onchange={(event) => share(one.id, event.currentTarget)} /> {t("May See Saved Chats")}</label></div>
+              <label class="row share"><input type="checkbox" checked={one.chats} onchange={(event) => allow("chats", one.id, event.currentTarget)} /> {t("May See Saved Chats")}</label>
+              {#if one.chats}<label class="row share"><input type="checkbox" checked={one.incognito} onchange={(event) => allow("incognito", one.id, event.currentTarget)} /> {t("May Use Incognito")}</label>{/if}</div>
             {#if removing === one.id}
               <div class="row"><span>{t("It loses access at once.")}</span><button class="button" onclick={() => (removing = "")}>{t("Keep")}</button>
                 <button class="button risky" onclick={() => remove(one.id)}>{t("Remove Access")}</button></div>

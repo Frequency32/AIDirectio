@@ -15,7 +15,7 @@ pub const SIZE: u64 = 1_757_318_934;
 pub const SHA256: &str = "af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d";
 
 /// Grows with every change to the programs or service files the helper installs, so the app can offer an update.
-pub const REVISION: &str = "18";
+pub const REVISION: &str = "19";
 
 /// How the helper ended. The app turns these into words.
 pub const NOT_GENUINE: u8 = 10;
